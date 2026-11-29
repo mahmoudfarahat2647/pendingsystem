@@ -159,11 +159,9 @@ export function useOrdersRealtimeSync() {
 				(payload: { old?: { stage?: OrderStage } }) => {
 					const oldStage = payload?.old?.stage;
 					invalidateStages(oldStage ? [oldStage] : []);
-					if (!oldStage || oldStage === "booking" || oldStage === "archive") {
-						void queryClient.invalidateQueries({
-							queryKey: DELETED_BOOKING_HISTORY_QUERY_KEY,
-						});
-					}
+					void queryClient.invalidateQueries({
+						queryKey: DELETED_BOOKING_HISTORY_QUERY_KEY,
+					});
 				},
 			)
 			.subscribe();

@@ -16,6 +16,7 @@ vi.mock("@tanstack/react-query", () => ({
 
 vi.mock("@/lib/queryClient", () => ({
 	getOrdersQueryKey: (stage: string) => ["orders", stage],
+	DELETED_BOOKING_HISTORY_QUERY_KEY: ["deleted-booking-history"],
 	DASHBOARD_STATS_QUERY_KEY: ["dashboard-stats"],
 	NOTIFICATION_CANDIDATES_QUERY_KEY: ["notifications", "candidates"],
 }));
@@ -206,13 +207,17 @@ describe("useOrdersRealtimeSync", () => {
 		});
 	});
 
-	it("invalidates stage query on DELETE", () => {
+	it("refreshes booking history and stage data after a Freeze deletion", () => {
 		renderHook(() => useOrdersRealtimeSync());
 
 		act(() => {
 			capturedDeleteCallback?.({
 				old: { stage: "freeze" },
 			});
+		});
+
+		expect(mockInvalidateQueries).toHaveBeenCalledWith({
+			queryKey: ["deleted-booking-history"],
 		});
 
 		expect(mockInvalidateQueries).toHaveBeenCalledWith({

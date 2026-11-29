@@ -104,7 +104,7 @@ public/               Static assets
 4. `booking` - Appointment scheduling and rebooking.
 5. `archive` - Historical records and reorder recovery.
 
-Booking Inquiry retains visits when booked rows are deleted from Booking or Archive. Open the original booking date from the header to see the customer, vehicle, and parts. A fully deleted visit displays **Deleted** beside its date in Booking History.
+Booking Inquiry retains visits when a row with a booking date is deleted from any stage. Open the original booking date from the header to see the customer, vehicle, and parts. A fully deleted visit displays **Deleted** beside its date in Booking History.
 
 Apply `supabase/migrations/20261129_preserve_deleted_booking_history.sql` before deploying this feature. It preserves visits deleted after the migration runs.
 

@@ -47,6 +47,5 @@ REVOKE ALL ON FUNCTION public.preserve_deleted_booking_history() FROM PUBLIC, an
 CREATE TRIGGER preserve_deleted_booking_history
 AFTER DELETE ON public.orders
 FOR EACH ROW
-WHEN (OLD.stage IN ('booking', 'archive')
-  AND OLD.metadata->>'bookingDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+WHEN (OLD.metadata->>'bookingDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
 EXECUTE FUNCTION public.preserve_deleted_booking_history();
