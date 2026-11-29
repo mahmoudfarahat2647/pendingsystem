@@ -1,5 +1,6 @@
 import type { ICellRendererParams } from "ag-grid-community";
 import { Link2 } from "lucide-react";
+import { useEffect, useRef } from "react";
 import {
 	Tooltip,
 	TooltipContent,
@@ -21,7 +22,25 @@ type RelatedVinParams = ICellRendererParams<PendingRow> & {
 };
 
 export const VinCellRenderer = (params: RelatedVinParams) => {
+	const buttonRef = useRef<HTMLButtonElement>(null);
+	const toggleRef = useRef(params.onToggleVin);
+	toggleRef.current = params.onToggleVin;
 	const vin = params.value as string;
+	useEffect(() => {
+		const button = buttonRef.current;
+		if (!button || !vin) return;
+		const stopMouseDown = (event: MouseEvent) => event.stopPropagation();
+		const activate = (event: MouseEvent) => {
+			event.stopPropagation();
+			toggleRef.current?.(normalizeVin(vin));
+		};
+		button.addEventListener("mousedown", stopMouseDown);
+		button.addEventListener("click", activate);
+		return () => {
+			button.removeEventListener("mousedown", stopMouseDown);
+			button.removeEventListener("click", activate);
+		};
+	}, [vin, params.counts, params.stage]);
 	if (!vin) return null;
 
 	const style = getVinColor(vin);
@@ -51,12 +70,11 @@ export const VinCellRenderer = (params: RelatedVinParams) => {
 								aria-label={`Filter VIN ${vin}, ${count} related parts`}
 								aria-pressed={params.activeVin === normalized}
 								className="ml-2 flex items-center gap-1 border-l border-current pl-2 focus-visible:outline focus-visible:outline-2 aria-pressed:rounded aria-pressed:bg-white/20"
-								onMouseDown={(event) => event.stopPropagation()}
-								onClick={(event) => {
-									event.stopPropagation();
-									params.onToggleVin?.(normalized);
+								ref={buttonRef}
+								data-vin-filter-button
+								onKeyDown={(event) => {
+									if (event.key !== "Tab") event.stopPropagation();
 								}}
-								onKeyDown={(event) => event.stopPropagation()}
 							>
 								<Link2 size={14} />+{count}
 							</button>

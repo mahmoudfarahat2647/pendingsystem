@@ -10,6 +10,7 @@ import type {
 	IHeaderParams,
 	RowClassRules,
 	RowDataUpdatedEvent,
+	SuppressKeyboardEventParams,
 } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
 import {
@@ -462,6 +463,7 @@ function StageGrid<T extends { id?: string; vin?: string }>(
 	const [activeVin, setActiveVin] = useState<string | null>(null);
 	const api = useRef<GridApi | null>(null);
 	const pendingVin = useAppStore((state) => state.pendingVinSelection);
+	const highlightedRow = useAppStore((state) => state.highlightedRowId);
 	const setPendingVinSelection = useAppStore(
 		(state) => state.setPendingVinSelection,
 	);
@@ -484,6 +486,14 @@ function StageGrid<T extends { id?: string; vin?: string }>(
 		const vin = typeof pendingVin === "string" ? pendingVin : pendingVin.vin;
 		if (normalizeVin(vin) !== activeVin) setActiveVin(null);
 	}, [props.stage, activeVin, pendingVin]);
+	useEffect(() => {
+		if (!activeVin || !highlightedRow || highlightedRow.stage !== props.stage)
+			return;
+		const target = props.rowData.find((row) => row.id === highlightedRow.id);
+		if (target && normalizeVin(target.vin ?? "") !== activeVin) {
+			setActiveVin(null);
+		}
+	}, [activeVin, highlightedRow, props.rowData, props.stage]);
 	const rows = useMemo(
 		() =>
 			activeVin
@@ -495,12 +505,44 @@ function StageGrid<T extends { id?: string; vin?: string }>(
 	);
 	const columns = useMemo(
 		() =>
-			props.columnDefs.map((column) =>
-				column.field !== "vin"
-					? column
+			props.columnDefs.map((column) => {
+				// Definitions are refreshed as VIN counts and filter state change.
+				// Width is initial state so these refreshes preserve user resizing.
+				const { width, ...definition } = column;
+				const stableColumn = {
+					...definition,
+					initialWidth: column.initialWidth ?? width,
+				};
+				return column.field !== "vin"
+					? stableColumn
 					: {
-							...column,
+							...stableColumn,
 							headerComponent: VinHeader,
+							suppressKeyboardEvent: (params: SuppressKeyboardEventParams) => {
+								const event = params.event;
+								const target = event.target;
+								if (
+									target instanceof HTMLElement &&
+									target.matches("[data-vin-filter-button]")
+								) {
+									return event.key === "Enter" || event.key === " ";
+								}
+								if (
+									event.key === "Tab" &&
+									!event.shiftKey &&
+									target instanceof HTMLElement
+								) {
+									const button = target.querySelector<HTMLButtonElement>(
+										"[data-vin-filter-button]",
+									);
+									if (button) {
+										event.preventDefault();
+										button.focus();
+										return true;
+									}
+								}
+								return column.suppressKeyboardEvent?.(params) ?? false;
+							},
 							cellRendererParams: {
 								...column.cellRendererParams,
 								stage: props.stage,
@@ -511,8 +553,8 @@ function StageGrid<T extends { id?: string; vin?: string }>(
 							headerComponentParams: {
 								...column.headerComponentParams,
 							},
-						},
-			),
+						};
+			}),
 		[props.columnDefs, props.stage, counts, activeVin, toggleVin],
 	);
 	return (
