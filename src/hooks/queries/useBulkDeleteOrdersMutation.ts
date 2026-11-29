@@ -13,6 +13,7 @@ import {
 	DELETED_BOOKING_HISTORY_QUERY_KEY,
 	getOrdersQueryKey,
 	NOTIFICATION_CANDIDATES_QUERY_KEY,
+	RELATED_VIN_PARTS_QUERY_KEY,
 } from "@/lib/queryClient";
 import { orderService } from "@/services/orderService";
 import type { PendingRow } from "@/types";
@@ -64,6 +65,9 @@ export function useBulkDeleteOrdersMutation(sourceStage: OrderStage) {
 			});
 		},
 		onSettled: async (_data, _error, _ids, context) => {
+			void queryClient.invalidateQueries({
+				queryKey: RELATED_VIN_PARTS_QUERY_KEY,
+			});
 			const stagesToRefresh = context?.touchedStages ?? ORDER_STAGES;
 			await Promise.all(
 				stagesToRefresh.map((stage) =>

@@ -1,10 +1,13 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+
 import { ClientErrorBoundary } from "@/components/shared/ClientErrorBoundary";
 import { Header } from "@/components/shared/Header";
 import { MainContentWrapper } from "@/components/shared/MainContentWrapper";
 import { SessionGuard } from "@/components/shared/SessionGuard";
 import { Sidebar } from "@/components/shared/Sidebar";
+import { useOrdersRealtimeSync } from "@/hooks/useOrdersRealtimeSync";
 
 interface AppShellProps {
 	children: React.ReactNode;
@@ -20,6 +23,8 @@ interface AppShellProps {
  * @param children - Page content
  */
 export function AppShell({ children }: AppShellProps) {
+	const pathname = usePathname();
+	useOrdersRealtimeSync(pathname === "/orders");
 	return (
 		<div
 			className="flex h-screen overflow-hidden bg-background"

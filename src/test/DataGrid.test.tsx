@@ -14,6 +14,10 @@ vi.mock("ag-grid-react", () => ({
 
 import { DataGrid } from "../components/grid/DataGrid";
 
+vi.mock("@/hooks/queries/useRelatedVinPartsQuery", () => ({
+	useRelatedVinPartsQuery: () => ({ data: undefined }),
+}));
+
 describe("DataGrid layout restoration", () => {
 	beforeEach(() => {
 		lastAgGridProps = null;
