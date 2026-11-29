@@ -8,7 +8,7 @@ import { normalizeVin } from "@/domain/order/orderWorkflow";
 export type RelatedVinPartCounts = Map<
 	string,
 	Partial<Record<OrderStage, number>>
->;
+> & { savedRows: Map<string, { vin: string; stage: OrderStage }> };
 
 export interface RelatedVinLocationCount {
 	stage: OrderStage;
@@ -45,7 +45,9 @@ function countRowEligibleParts(metadata: Record<string, unknown>): number {
 export function countRelatedVinParts(
 	rows: Record<string, unknown>[],
 ): RelatedVinPartCounts {
-	const counts: RelatedVinPartCounts = new Map();
+	const counts: RelatedVinPartCounts = Object.assign(new Map(), {
+		savedRows: new Map<string, { vin: string; stage: OrderStage }>(),
+	});
 	const seen = new Set<string>();
 	for (const row of rows) {
 		if (
@@ -64,6 +66,7 @@ export function countRelatedVinParts(
 		if (typeof rawVin !== "string") continue;
 		const vin = normalizeVin(rawVin);
 		if (!vin) continue;
+		counts.savedRows.set(row.id, { vin, stage: row.stage });
 		const partCount = countRowEligibleParts(metadata);
 		if (partCount === 0) continue;
 		const byStage = counts.get(vin) ?? {};

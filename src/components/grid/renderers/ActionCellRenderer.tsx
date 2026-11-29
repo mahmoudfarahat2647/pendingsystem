@@ -68,7 +68,11 @@ function readRelatedSummary(
 	if (primary) return primary;
 	if (!isRecord(fallbackSource)) return undefined;
 	const candidate = fallbackSource.relatedVinSummary;
-	return candidate instanceof Map ? candidate : undefined;
+	return candidate instanceof Map &&
+		"savedRows" in candidate &&
+		candidate.savedRows instanceof Map
+		? (candidate as RelatedVinPartCounts)
+		: undefined;
 }
 
 function readIsLocked(
@@ -125,11 +129,18 @@ export const ActionCellRenderer = (params: ActionCellRendererParams) => {
 
 	const data = params.data;
 	const normalizedVin = data?.vin ? normalizeVin(data.vin) : "";
+	const savedRow = data?.id
+		? relatedVinSummary?.savedRows.get(data.id)
+		: undefined;
 	const { showLink, total, locations } = data
 		? getRelatedVinPartsForStage(relatedVinSummary, data.vin, stage)
 		: { showLink: false, total: 0, locations: [] };
 	const hasRelatedParts = Boolean(
-		onRelatedVinClick && normalizedVin && showLink,
+		onRelatedVinClick &&
+			normalizedVin &&
+			showLink &&
+			savedRow?.vin === normalizedVin &&
+			savedRow.stage === stage,
 	);
 
 	useEffect(() => {

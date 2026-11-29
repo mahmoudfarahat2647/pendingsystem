@@ -95,9 +95,10 @@ describe("ACTIONS related VIN link across stage grids", () => {
 		["booking", "b1"],
 		["freeze", "f1"],
 		["archive", "a1"],
-	])(
+	] as const)(
 		"renders the related VIN link in the %s stage grid only when another tab has matches",
 		async (stage, rowId) => {
+			queryState.data?.savedRows.set(rowId, { vin: sharedVin, stage });
 			const columns = getBaseColumns();
 			const rows: PendingRow[] = [
 				makeRow({
@@ -141,8 +142,7 @@ describe("ACTIONS related VIN link across stage grids", () => {
 					screen.queryByRole("button", { name: new RegExp(sameTabOnlyVin) }),
 				).toBeNull();
 			} else {
-				// From any other tab, both sharedVin and sameTabOnlyVin exist in another tab (Main Sheet)
-				expect(buttons).toHaveLength(2);
+				expect(buttons).toHaveLength(1);
 			}
 			expect(screen.queryByRole("button", { name: /Filter VIN/i })).toBeNull();
 		},
@@ -243,6 +243,36 @@ describe("ACTIONS related VIN link across stage grids", () => {
 				screen.queryByRole("button", { name: /Related parts for VIN/i }),
 			).toBeNull(),
 		);
+	});
+
+	it("shows the action only after the displayed row is saved", async () => {
+		const columns = getMainSheetColumns();
+		const row = makeRow({ id: "draft", vin: sharedVin });
+		const grid = (data: PendingRow[]) => (
+			<TooltipProvider>
+				<div style={{ width: 1200, height: 500 }}>
+					<DataGrid stage="main" rowData={data} columnDefs={columns} />
+				</div>
+			</TooltipProvider>
+		);
+		const { rerender } = render(grid([row]));
+		await screen.findByTitle("Attachment");
+		expect(
+			screen.queryByRole("button", { name: /Related parts for VIN/i }),
+		).toBeNull();
+		queryState.data = countRelatedVinParts([
+			{ id: "draft", vin: sharedVin, stage: "main", metadata: {} },
+			{
+				id: "other",
+				vin: sharedVin,
+				stage: "booking",
+				metadata: { partNumber: "P" },
+			},
+		]);
+		rerender(grid([row]));
+		expect(
+			await screen.findByRole("button", { name: /Related parts for VIN/i }),
+		).toBeInTheDocument();
 	});
 
 	it("keeps regular VIN column filtering working without custom clear header", async () => {
