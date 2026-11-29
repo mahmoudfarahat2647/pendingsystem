@@ -1,10 +1,14 @@
 import { format, isAfter, subYears } from "date-fns";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildBookingActivityIndex } from "@/domain/booking/bookingInquiry";
+import { useDeletedBookingHistoryQuery } from "@/hooks/queries/useDeletedBookingHistoryQuery";
 import { useOrdersQuery } from "@/hooks/queries/useOrdersQuery";
 import type { PendingRow } from "@/types";
 
+const EMPTY_DELETED_ROWS: PendingRow[] = [];
+
 interface UseBookingCalendarOptions {
+	includeDeletedHistory?: boolean;
 	open: boolean;
 	initialSearchTerm: string;
 	skipAutoSelect?: boolean;
@@ -43,26 +47,44 @@ export function useBookingCalendar({
 	initialSearchTerm,
 	skipAutoSelect = false,
 	suppressHistoryJump = false,
+	includeDeletedHistory = false,
 }: UseBookingCalendarOptions) {
 	// Directly fetch the required data inside the hook to prevent prop-drilling
 	const bookingQuery = useOrdersQuery("booking");
 	const archiveQuery = useOrdersQuery("archive");
 	const { data: bookingRowData = [] } = bookingQuery;
 	const { data: archiveRowData = [] } = archiveQuery;
+	const deletedQuery = useDeletedBookingHistoryQuery(
+		includeDeletedHistory && open,
+	);
+	const deletedRows = includeDeletedHistory
+		? (deletedQuery.data ?? EMPTY_DELETED_ROWS)
+		: EMPTY_DELETED_ROWS;
 
 	// Classification treats "absent from the active index" as archived, which is only sound
 	// once the booking source has actually loaded. Surfacing status lets callers refuse to
 	// classify — otherwise a failed booking query renders every vehicle as finished work.
-	const isLoadingBookings = bookingQuery.isLoading || archiveQuery.isLoading;
-	const hasBookingLoadError = bookingQuery.isError || archiveQuery.isError;
+	const isLoadingBookings =
+		bookingQuery.isLoading ||
+		archiveQuery.isLoading ||
+		(includeDeletedHistory && deletedQuery.isLoading);
+	const hasBookingLoadError =
+		bookingQuery.isError ||
+		archiveQuery.isError ||
+		(includeDeletedHistory && deletedQuery.isError);
 	const isBookingDataComplete =
-		bookingQuery.isSuccess && archiveQuery.isSuccess && !hasBookingLoadError;
+		bookingQuery.isSuccess &&
+		archiveQuery.isSuccess &&
+		(!includeDeletedHistory || deletedQuery.isSuccess) &&
+		!hasBookingLoadError;
 	// Refetch anything that has not succeeded, not merely what has errored: a query
 	// can be unsuccessful without being in an error state (paused while offline, for
 	// one), and those are exactly the cases where the caller is showing a retry.
 	const retryBookingLoad = () => {
 		if (!bookingQuery.isSuccess) void bookingQuery.refetch();
 		if (!archiveQuery.isSuccess) void archiveQuery.refetch();
+		if (includeDeletedHistory && !deletedQuery.isSuccess)
+			void deletedQuery.refetch();
 	};
 
 	const [currentMonth, setCurrentMonth] = useState(new Date());
@@ -97,8 +119,8 @@ export function useBookingCalendar({
 	}, [open, initialSearchTerm]);
 
 	const allBookings = useMemo(
-		() => [...bookingRowData, ...archiveRowData],
-		[bookingRowData, archiveRowData],
+		() => [...bookingRowData, ...archiveRowData, ...deletedRows],
+		[bookingRowData, archiveRowData, deletedRows],
 	);
 
 	// Active vs Archived Booking is decided by which stage query returned the line,
@@ -109,9 +131,18 @@ export function useBookingCalendar({
 		[bookingRowData],
 	);
 
+	const deletedRowIds = useMemo(
+		() => new Set(deletedRows.map((row) => row.id)),
+		[deletedRows],
+	);
+
 	const filteredBookings = useMemo(() => {
 		return allBookings.filter((b) => {
-			if (!isAfter(parseLocalDate(b.bookingDate), twoYearsAgo)) return false;
+			if (
+				!deletedRowIds.has(b.id) &&
+				!isAfter(parseLocalDate(b.bookingDate), twoYearsAgo)
+			)
+				return false;
 			if (!searchQuery) return true;
 			const query = searchQuery.toLowerCase();
 			return (
@@ -121,7 +152,7 @@ export function useBookingCalendar({
 				b.bookingDate?.includes(query)
 			);
 		});
-	}, [allBookings, twoYearsAgo, searchQuery]);
+	}, [allBookings, deletedRowIds, twoYearsAgo, searchQuery]);
 
 	const searchMatchDates = useMemo(
 		() =>
@@ -138,7 +169,8 @@ export function useBookingCalendar({
 		allBookings.forEach((b) => {
 			if (
 				b.bookingDate &&
-				isAfter(parseLocalDate(b.bookingDate), twoYearsAgo)
+				(deletedRowIds.has(b.id) ||
+					isAfter(parseLocalDate(b.bookingDate), twoYearsAgo))
 			) {
 				if (!map[b.bookingDate]) map[b.bookingDate] = [];
 				// Only add if this VIN is not already in the list for this date
@@ -151,7 +183,7 @@ export function useBookingCalendar({
 			}
 		});
 		return map;
-	}, [allBookings, twoYearsAgo]);
+	}, [allBookings, deletedRowIds, twoYearsAgo]);
 
 	const selectedDateKey = format(selectedDate, "yyyy-MM-dd");
 
@@ -221,6 +253,19 @@ export function useBookingCalendar({
 		[activeCustomerBookings],
 	);
 
+	const deletedCustomerHistoryDates = useMemo(() => {
+		if (!activeBookingRep?.vin) return new Set<string>();
+		const deletedDates = new Set<string>();
+		const retainedDates = new Set<string>();
+		for (const row of allBookings) {
+			if (row.vin !== activeBookingRep.vin || !row.bookingDate) continue;
+			const dates = deletedRowIds.has(row.id) ? deletedDates : retainedDates;
+			dates.add(row.bookingDate);
+		}
+		for (const date of retainedDates) deletedDates.delete(date);
+		return deletedDates;
+	}, [activeBookingRep, allBookings, deletedRowIds]);
+
 	const activeCustomerHistoryDates = useMemo(() => {
 		if (!activeBookingRep?.vin) return [];
 		return Array.from(
@@ -279,6 +324,7 @@ export function useBookingCalendar({
 		activeCustomerBookings,
 		consolidatedNotes,
 		activeCustomerHistoryDates,
+		deletedCustomerHistoryDates,
 		handleDateSelect,
 		isDateInPast,
 		isLoadingBookings,

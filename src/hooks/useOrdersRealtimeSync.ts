@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import type { OrderStage } from "@/domain/order/orderStage";
 import {
 	DASHBOARD_STATS_QUERY_KEY,
+	DELETED_BOOKING_HISTORY_QUERY_KEY,
 	getOrdersQueryKey,
 	NOTIFICATION_CANDIDATES_QUERY_KEY,
 } from "@/lib/queryClient";
@@ -158,6 +159,11 @@ export function useOrdersRealtimeSync() {
 				(payload: { old?: { stage?: OrderStage } }) => {
 					const oldStage = payload?.old?.stage;
 					invalidateStages(oldStage ? [oldStage] : []);
+					if (!oldStage || oldStage === "booking" || oldStage === "archive") {
+						void queryClient.invalidateQueries({
+							queryKey: DELETED_BOOKING_HISTORY_QUERY_KEY,
+						});
+					}
 				},
 			)
 			.subscribe();

@@ -40,3 +40,7 @@ export function createAppQueryClient(): QueryClient {
 		},
 	});
 }
+
+export const DELETED_BOOKING_HISTORY_QUERY_KEY = [
+	"deleted-booking-history",
+] as const;

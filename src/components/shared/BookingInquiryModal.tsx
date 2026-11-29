@@ -47,6 +47,7 @@ export const BookingInquiryModal = ({
 		activeBookingRep,
 		activeCustomerBookings,
 		activeCustomerHistoryDates,
+		deletedCustomerHistoryDates,
 		handleDateSelect,
 		isLoadingBookings,
 		hasBookingLoadError,
@@ -58,6 +59,7 @@ export const BookingInquiryModal = ({
 		// Selecting a customer must never move the day the user chose. A date-first
 		// inquiry that jumps to a vehicle's latest visit defeats its own purpose.
 		suppressHistoryJump: true,
+		includeDeletedHistory: true,
 	});
 
 	// "Absent from the active index" only means archived once the booking stage has
@@ -166,6 +168,7 @@ export const BookingInquiryModal = ({
 								// suppresses the popover without touching the details component.
 								consolidatedNotes={[]}
 								activeCustomerHistoryDates={activeCustomerHistoryDates}
+								deletedCustomerHistoryDates={deletedCustomerHistoryDates}
 								onHistoryDateClick={(date) => {
 									setCurrentMonth(date);
 									handleDateSelect(date);

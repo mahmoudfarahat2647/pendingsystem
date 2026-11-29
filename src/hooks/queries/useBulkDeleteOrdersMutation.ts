@@ -10,6 +10,7 @@ import {
 } from "@/lib/queryCacheHelpers";
 import {
 	DASHBOARD_STATS_QUERY_KEY,
+	DELETED_BOOKING_HISTORY_QUERY_KEY,
 	getOrdersQueryKey,
 	NOTIFICATION_CANDIDATES_QUERY_KEY,
 } from "@/lib/queryClient";
@@ -56,6 +57,11 @@ export function useBulkDeleteOrdersMutation(sourceStage: OrderStage) {
 				restoreOrdersCache(queryClient, context.previousOrdersCache);
 			}
 			toast.error(`Failed to delete orders: ${getErrorMessage(error)}`);
+		},
+		onSuccess: async () => {
+			await queryClient.invalidateQueries({
+				queryKey: DELETED_BOOKING_HISTORY_QUERY_KEY,
+			});
 		},
 		onSettled: async (_data, _error, _ids, context) => {
 			const stagesToRefresh = context?.touchedStages ?? ORDER_STAGES;

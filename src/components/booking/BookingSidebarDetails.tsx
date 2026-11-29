@@ -19,6 +19,7 @@ interface BookingSidebarDetailsProps {
 	activeCustomerBookings: PendingRow[];
 	consolidatedNotes: string[];
 	activeCustomerHistoryDates: string[];
+	deletedCustomerHistoryDates?: ReadonlySet<string>;
 	onHistoryDateClick: (date: Date) => void;
 }
 
@@ -28,6 +29,7 @@ export const BookingSidebarDetails = ({
 	activeCustomerBookings,
 	consolidatedNotes,
 	activeCustomerHistoryDates,
+	deletedCustomerHistoryDates,
 	onHistoryDateClick,
 }: BookingSidebarDetailsProps) => {
 	if (!activeBookingRep && selectedRows.length === 0) {
@@ -155,6 +157,11 @@ export const BookingSidebarDetails = ({
 											className="inline-flex items-center px-2 py-1 rounded-md bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/5 text-[10px] font-mono text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:border-black/30 dark:hover:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
 										>
 											{safeFormatDate(date, "MMM d, yyyy")}
+											{deletedCustomerHistoryDates?.has(date) && (
+												<span className="ml-1.5 border-l border-current/20 pl-1.5 font-sans">
+													Deleted
+												</span>
+											)}
 										</button>
 									))}
 								</div>
