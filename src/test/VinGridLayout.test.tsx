@@ -1,32 +1,67 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import type { ColDef, GridApi } from "ag-grid-community";
-import { expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import type { GridApi, GridState } from "ag-grid-community";
+import { beforeEach, expect, it, vi } from "vitest";
 import { DataGrid } from "@/components/grid/DataGrid";
-import { VinCellRenderer } from "@/components/grid/renderers/VinCellRenderer";
+import { getMainSheetColumns } from "@/components/shared/GridConfig";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { countRelatedVinParts } from "@/domain/order/relatedVinParts";
+import { PendingRowSchema } from "@/schemas/order.schema";
+import { useAppStore } from "@/store/useStore";
+
+const sharedVin = "VF1RFB00XPF849317";
+const summary = countRelatedVinParts([
+	{
+		id: "1",
+		vin: sharedVin,
+		stage: "main",
+		metadata: { partNumber: "P1", description: "D1" },
+	},
+	{
+		id: "2",
+		vin: sharedVin,
+		stage: "booking",
+		metadata: { partNumber: "P2", description: "D2" },
+	},
+]);
 
 vi.mock("@/hooks/queries/useRelatedVinPartsQuery", () => ({
-	useRelatedVinPartsQuery: () => ({
-		data: new Map([["AAA", { freeze: 1 }]]),
-	}),
+	useRelatedVinPartsQuery: () => ({ data: summary }),
 }));
 
-it("preserves resized column widths while toggling the VIN filter", async () => {
+beforeEach(() => {
+	localStorage.clear();
+	useAppStore.setState({
+		gridStates: {},
+		dirtyLayouts: {},
+		defaultLayouts: {},
+	});
+});
+
+it("clamps an older 100px saved ACTIONS width to fit all four icons while preserving user widths for other columns", async () => {
+	const legacyState: GridState = {
+		columnSizing: {
+			columnSizingModel: [
+				{ colId: "row-actions", width: 100 },
+				{ colId: "mobile", width: 319 },
+			],
+		},
+	};
+	useAppStore.getState().saveGridState("main", legacyState);
+
 	let api: GridApi | undefined;
-	const columns: ColDef[] = [
-		{ field: "vin", cellRenderer: VinCellRenderer },
-		{ field: "mobile", width: 130 },
-	];
-	const user = userEvent.setup();
+	const columns = getMainSheetColumns();
 	render(
 		<TooltipProvider>
-			<div style={{ height: 500, width: 800 }}>
+			<div style={{ height: 500, width: 1200 }}>
 				<DataGrid
 					stage="main"
+					gridStateKey="main"
 					rowData={[
-						{ id: "1", vin: "AAA" },
-						{ id: "2", vin: "BBB" },
+						PendingRowSchema.parse({
+							id: "1",
+							customerName: "Test",
+							vin: sharedVin,
+						}),
 					]}
 					columnDefs={columns}
 					onGridReady={(value) => {
@@ -36,23 +71,14 @@ it("preserves resized column widths while toggling the VIN filter", async () => 
 			</div>
 		</TooltipProvider>,
 	);
+
 	await screen.findByRole("button", {
-		name: "Filter VIN AAA, 1 related parts",
+		name: `Related parts for VIN ${sharedVin} (1)`,
 	});
-	// Initial grid sizing runs on the next animation frame.
-	await act(async () => {
-		await new Promise((resolve) => setTimeout(resolve, 120));
-	});
-	act(() => {
-		api?.setColumnWidths([{ key: "mobile", newWidth: 319 }]);
-	});
-	expect(api?.getColumn("mobile")?.getActualWidth()).toBe(319);
-	await user.click(
-		screen.getByRole("button", { name: "Filter VIN AAA, 1 related parts" }),
-	);
-	await waitFor(() => expect(api?.getDisplayedRowCount()).toBe(1));
-	expect(api?.getColumn("mobile")?.getActualWidth()).toBe(319);
-	await user.click(screen.getByRole("button", { name: "Clear VIN filter" }));
-	await waitFor(() => expect(api?.getDisplayedRowCount()).toBe(2));
+	await waitFor(() => expect(api).toBeDefined());
+
+	expect(
+		api?.getColumn("row-actions")?.getActualWidth(),
+	).toBeGreaterThanOrEqual(120);
 	expect(api?.getColumn("mobile")?.getActualWidth()).toBe(319);
 });

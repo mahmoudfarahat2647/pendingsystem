@@ -34,8 +34,11 @@ export interface NotificationActions {
 	checkNotifications: () => void;
 }
 
+export type SearchMode = "text" | "vin";
+
 export interface UIState {
 	searchTerm: string;
+	searchMode: SearchMode;
 	/** UI language. Defaults to `"en"`; old persisted snapshots without the field fall back to English. */
 	language: Language;
 	/** Stage-scoped row jump request (notification click). Only the matching stage grid may consume it. */
@@ -55,6 +58,7 @@ export interface UIState {
 
 export interface UIActions {
 	setSearchTerm: (term: string) => void;
+	openVinSearch: (vin: string) => void;
 	setLanguage: (language: Language) => void;
 	setHighlightedRowId: (
 		request: { stage: OrderStage; id: string } | null,

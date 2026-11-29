@@ -1,10 +1,52 @@
-import { isOrderStage, type OrderStage } from "@/domain/order/orderStage";
+import {
+	isOrderStage,
+	ORDER_STAGE_VALUES,
+	type OrderStage,
+} from "@/domain/order/orderStage";
 import { normalizeVin } from "@/domain/order/orderWorkflow";
 
-export type RelatedVinPartCounts = Map<
-	string,
-	Partial<Record<OrderStage, number>>
->;
+export interface RelatedVinRowEntry {
+	stage: OrderStage;
+	partCount: number;
+}
+
+export interface RelatedVinSummaryEntry {
+	stageCounts: Partial<Record<OrderStage, number>>;
+	rows: Map<string, RelatedVinRowEntry>;
+}
+
+export type RelatedVinPartCounts = Map<string, RelatedVinSummaryEntry>;
+
+export interface RelatedVinLocationCount {
+	stage: OrderStage;
+	count: number;
+}
+
+export interface RelatedVinRowResult {
+	total: number;
+	locations: RelatedVinLocationCount[];
+}
+
+function hasNonBlankText(value: unknown): boolean {
+	return typeof value === "string" && value.trim().length > 0;
+}
+
+function countRowEligibleParts(metadata: Record<string, unknown>): number {
+	const parts = Array.isArray(metadata.parts) ? metadata.parts : [];
+	if (parts.length > 0) {
+		return parts.filter((part: unknown) => {
+			if (typeof part !== "object" || part === null) return false;
+			const entry = part as Record<string, unknown>;
+			return (
+				hasNonBlankText(entry.partNumber) || hasNonBlankText(entry.description)
+			);
+		}).length;
+	}
+	return hasNonBlankText(metadata.partNumber) ||
+		hasNonBlankText(metadata.description)
+		? 1
+		: 0;
+}
 
 export function countRelatedVinParts(
 	rows: Record<string, unknown>[],
@@ -28,25 +70,50 @@ export function countRelatedVinParts(
 		if (typeof rawVin !== "string") continue;
 		const vin = normalizeVin(rawVin);
 		if (!vin) continue;
-		const parts = Array.isArray(metadata.parts) ? metadata.parts : [];
-		const partCount =
-			parts.length > 0
-				? parts.filter((part: unknown) => {
-						if (typeof part !== "object" || part === null) return false;
-						const entry = part as Record<string, unknown>;
-						return [entry.partNumber, entry.description].some(
-							(value) => typeof value === "string" && value.trim().length > 0,
-						);
-					}).length
-				: [metadata.partNumber, metadata.description].some(
-							(value) => typeof value === "string" && value.trim().length > 0,
-						)
-					? 1
-					: 0;
+		const partCount = countRowEligibleParts(metadata);
 		if (partCount === 0) continue;
-		const byStage = counts.get(vin) ?? {};
-		byStage[row.stage] = (byStage[row.stage] ?? 0) + partCount;
-		counts.set(vin, byStage);
+		const entry = counts.get(vin) ?? {
+			stageCounts: {},
+			rows: new Map<string, RelatedVinRowEntry>(),
+		};
+		entry.stageCounts[row.stage] =
+			(entry.stageCounts[row.stage] ?? 0) + partCount;
+		entry.rows.set(row.id, { stage: row.stage, partCount });
+		counts.set(vin, entry);
 	}
 	return counts;
+}
+
+/**
+ * Returns per-stage related part counts for a VIN, excluding the specified row's
+ * own contribution so only parts on other saved order rows are counted.
+ */
+export function getRelatedVinPartsForRow(
+	summary: RelatedVinPartCounts | undefined,
+	vin: string | null | undefined,
+	rowId: string | undefined,
+): RelatedVinRowResult {
+	if (!summary || !vin) return { total: 0, locations: [] };
+	const normalized = normalizeVin(vin);
+	if (!normalized) return { total: 0, locations: [] };
+	const entry = summary.get(normalized);
+	if (!entry) return { total: 0, locations: [] };
+
+	const selfContribution = rowId ? entry.rows.get(rowId) : undefined;
+	const locations: RelatedVinLocationCount[] = [];
+	let total = 0;
+
+	for (const stage of ORDER_STAGE_VALUES) {
+		const rawCount = entry.stageCounts[stage] ?? 0;
+		const subtracted =
+			selfContribution && selfContribution.stage === stage
+				? rawCount - selfContribution.partCount
+				: rawCount;
+		if (subtracted > 0) {
+			locations.push({ stage, count: subtracted });
+			total += subtracted;
+		}
+	}
+
+	return { total, locations };
 }

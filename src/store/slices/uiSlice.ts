@@ -1,4 +1,5 @@
 import type { StateCreator } from "zustand";
+import { normalizeVin } from "@/domain/order/orderWorkflow";
 import { generateId } from "@/lib/utils";
 import type { CombinedStore, UIActions, UIState } from "../types";
 
@@ -30,6 +31,7 @@ const defaultBookingStatuses = [
 
 const initialState: UIState = {
 	searchTerm: "",
+	searchMode: "text",
 	language: "en",
 	highlightedRowId: null,
 	pendingVinSelection: null,
@@ -53,7 +55,13 @@ export const createUISlice: StateCreator<
 > = (set, get) => ({
 	...initialState,
 
-	setSearchTerm: (term) => set({ searchTerm: term }),
+	setSearchTerm: (term) => set({ searchTerm: term, searchMode: "text" }),
+
+	openVinSearch: (vin) => {
+		const normalized = normalizeVin(vin);
+		if (!normalized) return;
+		set({ searchTerm: normalized, searchMode: "vin" });
+	},
 
 	setLanguage: (language) => set({ language }),
 
