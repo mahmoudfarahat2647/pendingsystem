@@ -12,7 +12,7 @@ import type { PendingRow } from "@/types";
  * Integration seam for the Booking Inquiry.
  *
  * Everything below is real — the calendar hook, the activity index, the calendar grid and
- * the customer list. Only the stage queries are mocked, keyed by the stage they are asked
+ * the customer list. Only the data queries are mocked, keyed by the source they are asked
  * for. This is the only seam that covers the chain the feature actually depends on: which
  * query a line came from, through classification, to what is rendered.
  */
@@ -74,6 +74,14 @@ vi.mock("@/hooks/queries/useOrdersQuery", () => ({
 	},
 }));
 
+vi.mock("@/hooks/queries/useDeletedBookingHistoryQuery", () => ({
+	useDeletedBookingHistoryQuery: () => ({
+		...(queryMocks.stateByStage.deleted ?? LOADED),
+		data: queryMocks.rowsByStage.deleted,
+		refetch: queryMocks.refetch,
+	}),
+}));
+
 const setStages = (booking: QueryState, archive: QueryState) => {
 	queryMocks.stateByStage = { booking, archive };
 };
@@ -116,6 +124,46 @@ describe("Booking Inquiry (integration)", () => {
 
 	afterEach(() => {
 		vi.useRealTimers();
+	});
+
+	it("retains deleted visit details and marks only its original history date", () => {
+		queryMocks.rowsByStage = {
+			booking: [
+				row({
+					id: "rebooked",
+					vin: "VIN1",
+					bookingDate: "2026-09-16",
+					description: "New part",
+				}),
+			],
+			deleted: [
+				row({
+					id: "deleted1",
+					vin: "VIN1",
+					bookingDate: "2026-09-10",
+					model: "Austral",
+					description: "Original part one",
+				}),
+				row({
+					id: "deleted2",
+					vin: "VIN1",
+					bookingDate: "2026-09-10",
+					description: "Original part two",
+				}),
+			],
+		};
+
+		renderInquiry();
+
+		expect(screen.getByRole("button", { name: "Sep 16, 2026" })).toBeVisible();
+		const deletedVisit = screen.getByRole("button", {
+			name: "Sep 10, 2026 Deleted",
+		});
+		fireEvent.click(deletedVisit);
+		expect(screen.getByText("[Austral]")).toBeVisible();
+		expect(screen.getByText("Original part one")).toBeVisible();
+		expect(screen.getByText("Original part two")).toBeVisible();
+		expect(screen.queryByText("New part")).not.toBeInTheDocument();
 	});
 
 	describe("classification by source query", () => {
