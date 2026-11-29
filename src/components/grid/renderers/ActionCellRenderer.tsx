@@ -6,12 +6,13 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { isOrderStage, type OrderStage } from "@/domain/order/orderStage";
 import {
 	getEffectiveNoteHistory,
 	normalizeVin,
 } from "@/domain/order/orderWorkflow";
 import {
-	getRelatedVinPartsForRow,
+	getRelatedVinPartsForStage,
 	type RelatedVinPartCounts,
 } from "@/domain/order/relatedVinParts";
 import { ORDER_STAGE_TAB_INFO } from "@/lib/orderStage";
@@ -23,6 +24,7 @@ export interface ActionCellRendererCustomParams {
 	onReminderClick?: (row: PendingRow) => void;
 	onAttachClick?: (row: PendingRow) => void;
 	isLocked?: boolean;
+	stage?: OrderStage;
 	relatedVinSummary?: RelatedVinPartCounts;
 	onRelatedVinClick?: (vin: string) => void;
 }
@@ -78,6 +80,15 @@ function readIsLocked(
 	return fallbackSource.isLocked === true;
 }
 
+function readStage(
+	primary: OrderStage | undefined,
+	fallbackSource: unknown,
+): OrderStage | undefined {
+	if (isOrderStage(primary)) return primary;
+	if (!isRecord(fallbackSource)) return undefined;
+	return isOrderStage(fallbackSource.stage) ? fallbackSource.stage : undefined;
+}
+
 // Action Cell Renderer - shows icons for attachment, note, reminder, and optional related VIN lookup
 export const ActionCellRenderer = (params: ActionCellRendererParams) => {
 	const relatedButtonRef = useRef<HTMLButtonElement>(null);
@@ -99,6 +110,7 @@ export const ActionCellRenderer = (params: ActionCellRendererParams) => {
 		"onReminderClick",
 	);
 	const isLocked = readIsLocked(params.isLocked, colParams);
+	const stage = readStage(params.stage, colParams);
 	const relatedVinSummary = readRelatedSummary(
 		params.relatedVinSummary,
 		colParams,
@@ -113,11 +125,11 @@ export const ActionCellRenderer = (params: ActionCellRendererParams) => {
 
 	const data = params.data;
 	const normalizedVin = data?.vin ? normalizeVin(data.vin) : "";
-	const { total, locations } = data
-		? getRelatedVinPartsForRow(relatedVinSummary, data.vin, data.id)
-		: { total: 0, locations: [] };
+	const { showLink, total, locations } = data
+		? getRelatedVinPartsForStage(relatedVinSummary, data.vin, stage)
+		: { showLink: false, total: 0, locations: [] };
 	const hasRelatedParts = Boolean(
-		onRelatedVinClick && normalizedVin && total > 0,
+		onRelatedVinClick && normalizedVin && showLink,
 	);
 
 	useEffect(() => {
@@ -224,9 +236,9 @@ export const ActionCellRenderer = (params: ActionCellRendererParams) => {
 								Related parts
 							</div>
 							<div className="flex flex-col gap-0.5 text-muted-foreground">
-								{locations.map(({ stage, count }) => (
-									<div key={stage}>
-										{ORDER_STAGE_TAB_INFO[stage].name} · {count}
+								{locations.map(({ stage: locationStage, count }) => (
+									<div key={locationStage}>
+										{ORDER_STAGE_TAB_INFO[locationStage].name} · {count}
 									</div>
 								))}
 							</div>

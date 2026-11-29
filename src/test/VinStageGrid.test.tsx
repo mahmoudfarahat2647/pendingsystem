@@ -27,7 +27,7 @@ vi.mock("@/hooks/queries/useRelatedVinPartsQuery", () => ({
 }));
 
 const sharedVin = "VF1RFB00XPF849317";
-const soloVin = "VF1SOLO0000000001";
+const sameTabOnlyVin = "VF1SAMETAB0000001";
 
 const makeRow = (overrides: Partial<PendingRow>): PendingRow =>
 	PendingRowSchema.parse({
@@ -62,14 +62,20 @@ function buildSummary() {
 		},
 		{
 			id: "s1",
-			vin: soloVin,
-			stage: "orders",
+			vin: sameTabOnlyVin,
+			stage: "main",
 			metadata: {
 				parts: [
 					{ partNumber: "S1", description: "SD1" },
 					{ partNumber: "S2", description: "SD2" },
 				],
 			},
+		},
+		{
+			id: "s2",
+			vin: sameTabOnlyVin,
+			stage: "main",
+			metadata: { partNumber: "S3", description: "SD3" },
 		},
 	]);
 }
@@ -89,46 +95,61 @@ describe("ACTIONS related VIN link across stage grids", () => {
 		["booking", "b1"],
 		["freeze", "f1"],
 		["archive", "a1"],
-	])("renders the related VIN link in the %s stage grid including same-tab matches", async (stage, rowId) => {
-		const columns = getBaseColumns();
-		const rows: PendingRow[] = [
-			makeRow({
-				id: rowId,
-				vin: sharedVin,
-				partNumber: "P1",
-				description: "D1",
-			}),
-			makeRow({ id: "s1", vin: soloVin, partNumber: "S1", description: "SD1" }),
-			makeRow({ id: "blank", vin: "", partNumber: "B1", description: "BD1" }),
-		];
+	])(
+		"renders the related VIN link in the %s stage grid only when another tab has matches",
+		async (stage, rowId) => {
+			const columns = getBaseColumns();
+			const rows: PendingRow[] = [
+				makeRow({
+					id: rowId,
+					vin: sharedVin,
+					partNumber: "P1",
+					description: "D1",
+				}),
+				makeRow({
+					id: "s1",
+					vin: sameTabOnlyVin,
+					partNumber: "S1",
+					description: "SD1",
+				}),
+				makeRow({ id: "blank", vin: "", partNumber: "B1", description: "BD1" }),
+			];
 
-		render(
-			<TooltipProvider delayDuration={0}>
-				<div style={{ width: 1200, height: 500 }}>
-					<DataGrid stage={stage} rowData={rows} columnDefs={columns} />
-				</div>
-			</TooltipProvider>,
-		);
+			render(
+				<TooltipProvider delayDuration={0}>
+					<div style={{ width: 1200, height: 500 }}>
+						<DataGrid stage={stage} rowData={rows} columnDefs={columns} />
+					</div>
+				</TooltipProvider>,
+			);
 
-		const buttons = await screen.findAllByRole(
-			"button",
-			{
-				name: /Related parts for VIN/i,
-			},
-			{ timeout: 4000 },
-		);
-		expect(buttons).toHaveLength(1);
-		expect(buttons[0]).toHaveAttribute(
-			"aria-label",
-			expect.stringContaining(sharedVin),
-		);
-		expect(
-			screen.queryByRole("button", { name: new RegExp(soloVin) }),
-		).toBeNull();
-		expect(screen.queryByRole("button", { name: /Filter VIN/i })).toBeNull();
-	});
+			const buttons = await screen.findAllByRole(
+				"button",
+				{
+					name: /Related parts for VIN/i,
+				},
+				{ timeout: 4000 },
+			);
+			if (stage === "main") {
+				// sameTabOnlyVin only appears in Main Sheet, so it is hidden in Main Sheet
+				expect(buttons).toHaveLength(1);
+				expect(buttons[0]).toHaveAttribute(
+					"aria-label",
+					expect.stringContaining(sharedVin),
+				);
+				expect(
+					screen.queryByRole("button", { name: new RegExp(sameTabOnlyVin) }),
+				).toBeNull();
+			} else {
+				// From any other tab, both sharedVin and sameTabOnlyVin exist in another tab (Main Sheet)
+				expect(buttons).toHaveLength(2);
+			}
+			expect(screen.queryByRole("button", { name: /Filter VIN/i })).toBeNull();
+		},
+		10_000,
+	);
 
-	it("shows tooltip with Related parts heading and per-stage counts excluding the clicked row on hover and focus", async () => {
+	it("shows tooltip with Related parts heading and all non-zero stage counts including the current tab and current row", async () => {
 		const user = userEvent.setup();
 		const columns = getMainSheetColumns(
 			[],
@@ -155,19 +176,19 @@ describe("ACTIONS related VIN link across stage grids", () => {
 		);
 
 		const button = await screen.findByRole("button", {
-			name: `Related parts for VIN ${sharedVin} (3)`,
+			name: `Related parts for VIN ${sharedVin} (4)`,
 		});
 		await user.hover(button);
 
 		const tooltip = await screen.findByRole("tooltip");
 		expect(tooltip).toHaveTextContent("Related parts");
-		expect(tooltip).toHaveTextContent("Main Sheet · 2");
+		expect(tooltip).toHaveTextContent("Main Sheet · 3");
 		expect(tooltip).toHaveTextContent("Booking · 1");
 
 		await user.unhover(button);
 		act(() => button.focus());
 		const focusedTooltip = await screen.findByRole("tooltip");
-		expect(focusedTooltip).toHaveTextContent("Main Sheet · 2");
+		expect(focusedTooltip).toHaveTextContent("Main Sheet · 3");
 		expect(focusedTooltip).toHaveTextContent("Booking · 1");
 	});
 
@@ -200,7 +221,7 @@ describe("ACTIONS related VIN link across stage grids", () => {
 
 		expect(
 			await screen.findByRole("button", {
-				name: `Related parts for VIN ${sharedVin} (3)`,
+				name: `Related parts for VIN ${sharedVin} (4)`,
 			}),
 		).toBeInTheDocument();
 

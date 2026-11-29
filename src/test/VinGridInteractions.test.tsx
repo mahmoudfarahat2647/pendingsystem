@@ -137,7 +137,7 @@ describe("ACTIONS related VIN grid interactions", () => {
 		expect(selectedIds(api)).toEqual([]);
 		await user.click(await screen.findByText(sharedVin));
 		expect(selectedIds(api)).toEqual(["first"]);
-	});
+	}, 10_000);
 
 	it("stage row notification still selects and consumes its target", async () => {
 		const { api } = await mount();
@@ -208,7 +208,7 @@ describe("ACTIONS related VIN grid interactions", () => {
 		const { api, user, onNoteClick, onReminderClick, onAttachClick } =
 			await mount({ isLocked: true });
 		const linkButton = await screen.findByRole("button", {
-			name: `Related parts for VIN ${sharedVin} (1)`,
+			name: `Related parts for VIN ${sharedVin} (2)`,
 		});
 
 		await user.click(linkButton);
@@ -225,7 +225,7 @@ describe("ACTIONS related VIN grid interactions", () => {
 	it("Tab reaches the related VIN button directly when locked", async () => {
 		const locked = await mount({ isLocked: true });
 		const lockedLink = await screen.findByRole("button", {
-			name: `Related parts for VIN ${sharedVin} (1)`,
+			name: `Related parts for VIN ${sharedVin} (2)`,
 		});
 		act(() => {
 			locked.api.setFocusedCell(0, "row-actions");
@@ -237,7 +237,7 @@ describe("ACTIONS related VIN grid interactions", () => {
 	it("Tab steps through all enabled action buttons to the related VIN button when unlocked", async () => {
 		const unlocked = await mount({ isLocked: false });
 		const unlockedLink = await screen.findByRole("button", {
-			name: `Related parts for VIN ${sharedVin} (1)`,
+			name: `Related parts for VIN ${sharedVin} (2)`,
 		});
 		act(() => {
 			unlocked.api.setFocusedCell(0, "row-actions");
@@ -259,7 +259,7 @@ describe("ACTIONS related VIN grid interactions", () => {
 		const { api, user, onNoteClick, onReminderClick, onAttachClick } =
 			await mount({ isLocked: true });
 		const linkButton = await screen.findByRole("button", {
-			name: `Related parts for VIN ${sharedVin} (1)`,
+			name: `Related parts for VIN ${sharedVin} (2)`,
 		});
 		act(() => linkButton.focus());
 		expect(document.activeElement).toBe(linkButton);

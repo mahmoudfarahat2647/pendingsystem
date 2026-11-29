@@ -508,12 +508,13 @@ function StageGrid<T extends { id?: string; vin?: string }>(
 					},
 					cellRendererParams: {
 						...column.cellRendererParams,
+						stage: props.stage,
 						relatedVinSummary,
 						onRelatedVinClick: openVinSearch,
 					},
 				};
 			}),
-		[props.columnDefs, relatedVinSummary, openVinSearch],
+		[props.columnDefs, props.stage, relatedVinSummary, openVinSearch],
 	);
 
 	return <MemoizedGrid {...props} columnDefs={columns} />;

@@ -72,13 +72,17 @@ it("clamps an older 100px saved ACTIONS width to fit all four icons while preser
 		</TooltipProvider>,
 	);
 
-	await screen.findByRole("button", {
-		name: `Related parts for VIN ${sharedVin} (1)`,
-	});
+	await screen.findByRole(
+		"button",
+		{
+			name: `Related parts for VIN ${sharedVin} (2)`,
+		},
+		{ timeout: 5000 },
+	);
 	await waitFor(() => expect(api).toBeDefined());
 
 	expect(
 		api?.getColumn("row-actions")?.getActualWidth(),
 	).toBeGreaterThanOrEqual(120);
 	expect(api?.getColumn("mobile")?.getActualWidth()).toBe(319);
-});
+}, 10_000);

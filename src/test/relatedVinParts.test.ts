@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
 	countRelatedVinParts,
-	getRelatedVinPartsForRow,
+	getRelatedVinPartsForStage,
 } from "@/domain/order/relatedVinParts";
 
-describe("countRelatedVinParts & getRelatedVinPartsForRow", () => {
-	it("counts distinct multipart and legacy entries by normalized VIN and stage while preserving row identity", () => {
+describe("countRelatedVinParts & getRelatedVinPartsForStage", () => {
+	it("counts distinct multipart and legacy entries by normalized VIN and stage", () => {
 		const summary = countRelatedVinParts([
 			{
 				id: "1",
@@ -30,12 +30,17 @@ describe("countRelatedVinParts & getRelatedVinPartsForRow", () => {
 			},
 			{ id: "3", vin: "ABC", stage: "main", metadata: {} },
 		]);
-		expect(summary.get("ABC")?.stageCounts).toEqual({ freeze: 2, archive: 1 });
-		expect(getRelatedVinPartsForRow(summary, "abc", "1")).toEqual({
-			total: 1,
-			locations: [{ stage: "archive", count: 1 }],
+		expect(summary.get("ABC")).toEqual({ freeze: 2, archive: 1 });
+		expect(getRelatedVinPartsForStage(summary, "abc", "freeze")).toEqual({
+			showLink: true,
+			total: 3,
+			locations: [
+				{ stage: "archive", count: 1 },
+				{ stage: "freeze", count: 2 },
+			],
 		});
-		expect(getRelatedVinPartsForRow(summary, "ABC", "3")).toEqual({
+		expect(getRelatedVinPartsForStage(summary, "ABC", "main")).toEqual({
+			showLink: true,
 			total: 3,
 			locations: [
 				{ stage: "archive", count: 1 },
@@ -44,7 +49,7 @@ describe("countRelatedVinParts & getRelatedVinPartsForRow", () => {
 		});
 	});
 
-	it("supports same-tab matches while excluding the clicked row", () => {
+	it("shows the link when another tab has parts and includes all tabs including the current row in the tooltip counts", () => {
 		const summary = countRelatedVinParts([
 			{
 				id: "row-1",
@@ -72,42 +77,62 @@ describe("countRelatedVinParts & getRelatedVinPartsForRow", () => {
 		]);
 
 		expect(
-			getRelatedVinPartsForRow(summary, "vf1rfb00xpf849317", "row-1"),
+			getRelatedVinPartsForStage(summary, "vf1rfb00xpf849317", "main"),
 		).toEqual({
-			total: 3,
+			showLink: true,
+			total: 4,
 			locations: [
-				{ stage: "main", count: 2 },
+				{ stage: "main", count: 3 },
 				{ stage: "booking", count: 1 },
 			],
 		});
 	});
 
-	it("returns zero when only the clicked row has parts (even multipart) or when VIN is blank", () => {
+	it("hides the link when the VIN only appears in the current tab (even across multiple rows) or when VIN is blank", () => {
 		const summary = countRelatedVinParts([
 			{
-				id: "solo",
-				vin: "SOLO123",
-				stage: "orders",
+				id: "m1",
+				vin: "SAMETAB123",
+				stage: "main",
+				metadata: { partNumber: "P1", description: "D1" },
+			},
+			{
+				id: "m2",
+				vin: "SAMETAB123",
+				stage: "main",
 				metadata: {
 					parts: [
-						{ partNumber: "P1", description: "D1" },
 						{ partNumber: "P2", description: "D2" },
+						{ partNumber: "P3", description: "D3" },
 					],
 				},
 			},
 		]);
 
-		expect(getRelatedVinPartsForRow(summary, "SOLO123", "solo")).toEqual({
+		expect(getRelatedVinPartsForStage(summary, "SAMETAB123", "main")).toEqual({
+			showLink: false,
 			total: 0,
 			locations: [],
 		});
-		expect(getRelatedVinPartsForRow(summary, "   ", "solo")).toEqual({
+		// From another tab (e.g. an unsaved/empty row in orders), main is a different tab so link shows
+		expect(getRelatedVinPartsForStage(summary, "SAMETAB123", "orders")).toEqual(
+			{
+				showLink: true,
+				total: 3,
+				locations: [{ stage: "main", count: 3 }],
+			},
+		);
+		expect(getRelatedVinPartsForStage(summary, "   ", "main")).toEqual({
+			showLink: false,
 			total: 0,
 			locations: [],
 		});
-		expect(getRelatedVinPartsForRow(undefined, "SOLO123", "solo")).toEqual({
-			total: 0,
-			locations: [],
-		});
+		expect(getRelatedVinPartsForStage(undefined, "SAMETAB123", "main")).toEqual(
+			{
+				showLink: false,
+				total: 0,
+				locations: [],
+			},
+		);
 	});
 });
