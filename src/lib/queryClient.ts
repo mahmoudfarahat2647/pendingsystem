@@ -4,6 +4,8 @@ import type { OrderStage } from "@/domain/order/orderStage";
 export const getOrdersQueryKey = (stage: OrderStage) =>
 	["orders", stage] as const;
 
+export const RELATED_VIN_PARTS_QUERY_KEY = ["related-vin-parts"] as const;
+
 export const DASHBOARD_STATS_QUERY_KEY = ["dashboard-stats"] as const;
 
 export const NOTIFICATION_CANDIDATES_QUERY_KEY = [

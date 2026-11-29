@@ -19,6 +19,7 @@ vi.mock("@/lib/queryClient", () => ({
 	DELETED_BOOKING_HISTORY_QUERY_KEY: ["deleted-booking-history"],
 	DASHBOARD_STATS_QUERY_KEY: ["dashboard-stats"],
 	NOTIFICATION_CANDIDATES_QUERY_KEY: ["notifications", "candidates"],
+	RELATED_VIN_PARTS_QUERY_KEY: ["related-vin-parts"],
 }));
 
 let capturedInsertCallback: ((payload?: unknown) => void) | null = null;
@@ -106,7 +107,7 @@ describe("useOrdersRealtimeSync", () => {
 			capturedInsertCallback?.();
 		});
 
-		expect(mockInvalidateQueries).toHaveBeenCalledTimes(3);
+		expect(mockInvalidateQueries).toHaveBeenCalledTimes(4);
 		expect(mockToastInfo).not.toHaveBeenCalled();
 	});
 
@@ -117,7 +118,7 @@ describe("useOrdersRealtimeSync", () => {
 			capturedInsertCallback?.();
 		});
 
-		expect(mockInvalidateQueries).toHaveBeenCalledTimes(3);
+		expect(mockInvalidateQueries).toHaveBeenCalledTimes(4);
 		expect(mockInvalidateQueries).toHaveBeenCalledWith({
 			queryKey: ["orders", "orders"],
 		});
@@ -158,7 +159,7 @@ describe("useOrdersRealtimeSync", () => {
 			rerender();
 		});
 
-		expect(mockInvalidateQueries).toHaveBeenCalledTimes(3);
+		expect(mockInvalidateQueries).toHaveBeenCalledTimes(4);
 		expect(mockInvalidateQueries).toHaveBeenCalledWith({
 			queryKey: ["orders", "orders"],
 		});

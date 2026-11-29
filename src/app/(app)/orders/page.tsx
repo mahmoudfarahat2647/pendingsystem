@@ -42,7 +42,6 @@ const RowModals = dynamic(
 	{ ssr: false },
 );
 
-import { useOrdersRealtimeSync } from "@/hooks/useOrdersRealtimeSync";
 import { useSelectAllByVin } from "@/hooks/useSelectAllByVin";
 import { useT } from "@/hooks/useT";
 import { useAppStore } from "@/store/useStore";
@@ -101,7 +100,6 @@ export default function OrdersPage() {
 	);
 
 	const partStatuses = useAppStore((state) => state.partStatuses);
-	useOrdersRealtimeSync();
 
 	const {
 		activeModal,

@@ -164,6 +164,21 @@ export function createOrderQueryRepository(
 	}
 
 	return {
+		async getRelatedVinParts() {
+			const { data, error } = await fetchAllPages(
+				(from, to) =>
+					db
+						.from("orders")
+						.select("id, vin, stage, metadata")
+						.order("id", { ascending: true })
+						.range(from, to) as unknown as PromiseLike<{
+						data: Record<string, unknown>[] | null;
+						error: PostgrestError | null;
+					}>,
+			);
+			if (error) handleSupabaseError(error);
+			return data ?? [];
+		},
 		async getOrders(stage?: OrderStage) {
 			return fetchRawOrders(stage);
 		},

@@ -10,6 +10,7 @@ import {
 	DASHBOARD_STATS_QUERY_KEY,
 	getOrdersQueryKey,
 	NOTIFICATION_CANDIDATES_QUERY_KEY,
+	RELATED_VIN_PARTS_QUERY_KEY,
 } from "@/lib/queryClient";
 import { orderService } from "@/services/orderService";
 import type { PendingRow } from "@/types";
@@ -101,6 +102,9 @@ export function useSaveOrderMutation() {
 			toast.error(`Error saving order: ${getErrorMessage(error)}`);
 		},
 		onSettled: (_data, _error, variables) => {
+			void queryClient.invalidateQueries({
+				queryKey: RELATED_VIN_PARTS_QUERY_KEY,
+			});
 			// Invalidate destination
 			queryClient.invalidateQueries({
 				queryKey: getOrdersQueryKey(variables.stage),

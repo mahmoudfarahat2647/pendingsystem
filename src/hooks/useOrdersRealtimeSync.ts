@@ -9,15 +9,19 @@ import {
 	DELETED_BOOKING_HISTORY_QUERY_KEY,
 	getOrdersQueryKey,
 	NOTIFICATION_CANDIDATES_QUERY_KEY,
+	RELATED_VIN_PARTS_QUERY_KEY,
 } from "@/lib/queryClient";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 import { useAppStore } from "@/store/useStore";
 
-export function useOrdersRealtimeSync() {
+export function useOrdersRealtimeSync(showOrdersNotifications = true) {
 	const queryClient = useQueryClient();
 	const isDraftActive = useAppStore((s) => s.draftSession.isActive);
 	const pendingUpdate = useRef(false);
 	const pendingStages = useRef<Set<OrderStage>>(new Set());
+	const subscribedOnce = useRef(false);
+	const showOrdersNotificationsRef = useRef(showOrdersNotifications);
+	showOrdersNotificationsRef.current = showOrdersNotifications;
 
 	// Read draft-active state via a ref so the channel effect stays stable
 	// across draft toggles instead of tearing down and recreating the socket.
@@ -28,6 +32,9 @@ export function useOrdersRealtimeSync() {
 	// Runs whenever isDraftActive changes from true → false.
 	useEffect(() => {
 		if (!isDraftActive && pendingUpdate.current) {
+			void queryClient.invalidateQueries({
+				queryKey: RELATED_VIN_PARTS_QUERY_KEY,
+			});
 			pendingUpdate.current = false;
 			const stages = Array.from(pendingStages.current);
 			pendingStages.current.clear();
@@ -62,14 +69,18 @@ export function useOrdersRealtimeSync() {
 				for (const stage of stages) {
 					pendingStages.current.add(stage);
 				}
-				toast.info(
-					"Orders were updated in the background — changes will apply after saving your draft.",
-					{
-						id: "background-orders-update",
-						duration: 6000,
-					},
-				);
+				if (showOrdersNotificationsRef.current)
+					toast.info(
+						"Orders were updated in the background — changes will apply after saving your draft.",
+						{
+							id: "background-orders-update",
+							duration: 6000,
+						},
+					);
 			} else {
+				void queryClient.invalidateQueries({
+					queryKey: RELATED_VIN_PARTS_QUERY_KEY,
+				});
 				if (stages.length > 0) {
 					for (const stage of stages) {
 						void queryClient.invalidateQueries({
@@ -105,14 +116,18 @@ export function useOrdersRealtimeSync() {
 						if (isDraftActiveRef.current) {
 							pendingUpdate.current = true;
 							pendingStages.current.add("orders");
-							toast.info(
-								"New mobile orders available — refresh after saving your draft.",
-								{
-									id: "mobile-orders-notice",
-									duration: 8000,
-								},
-							);
+							if (showOrdersNotificationsRef.current)
+								toast.info(
+									"New mobile orders available — refresh after saving your draft.",
+									{
+										id: "mobile-orders-notice",
+										duration: 8000,
+									},
+								);
 						} else {
+							void queryClient.invalidateQueries({
+								queryKey: RELATED_VIN_PARTS_QUERY_KEY,
+							});
 							void queryClient.invalidateQueries({
 								queryKey: getOrdersQueryKey("orders"),
 							});
@@ -164,7 +179,11 @@ export function useOrdersRealtimeSync() {
 					});
 				},
 			)
-			.subscribe();
+			.subscribe((status) => {
+				if (status !== "SUBSCRIBED") return;
+				if (subscribedOnce.current) invalidateStages([]);
+				subscribedOnce.current = true;
+			});
 
 		return () => {
 			void supabase.removeChannel(channel);

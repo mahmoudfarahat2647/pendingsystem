@@ -3,17 +3,33 @@
 import type {
 	CellValueChangedEvent,
 	ColDef,
+	ColumnVisibleEvent,
 	FirstDataRenderedEvent,
 	GridApi,
 	GridReadyEvent,
+	IHeaderParams,
 	RowClassRules,
+	RowDataUpdatedEvent,
 } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
-import { memo, useCallback, useEffect, useId, useMemo, useRef } from "react";
+import {
+	createContext,
+	memo,
+	useCallback,
+	useContext,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { toast } from "sonner";
+import { isOrderStage } from "@/domain/order/orderStage";
+import { normalizeVin } from "@/domain/order/orderWorkflow";
+import { useRelatedVinPartsQuery } from "@/hooks/queries/useRelatedVinPartsQuery";
 import { usePendingSearchSelection } from "@/hooks/usePendingSearchSelection";
 import { useTheme } from "@/hooks/useTheme";
-import { tryJumpToRow } from "@/lib/ag-grid-helpers";
+import { tryJumpToRow, trySelectRowsByVin } from "@/lib/ag-grid-helpers";
 import { getGridTheme } from "@/lib/ag-grid-setup";
 import { logger } from "@/lib/logger";
 import { useLiveGridStore } from "@/store/useLiveGridStore";
@@ -39,6 +55,8 @@ export interface DataGridProps<T extends { id?: string; vin?: string }> {
 	gridStateKey?: string;
 	stage?: string;
 	rowClassRules?: RowClassRules<T>;
+	onRowDataUpdated?: (event: RowDataUpdatedEvent<T>) => void;
+	onVinColumnHidden?: () => void;
 }
 
 function DataGridInner<T extends { id?: string; vin?: string }>({
@@ -57,6 +75,8 @@ function DataGridInner<T extends { id?: string; vin?: string }>({
 	gridStateKey,
 	stage,
 	rowClassRules,
+	onRowDataUpdated,
+	onVinColumnHidden,
 }: DataGridProps<T>) {
 	const gridId = useId();
 	const rowIdMapRef = useRef(new WeakMap<object, string>());
@@ -393,10 +413,19 @@ function DataGridInner<T extends { id?: string; vin?: string }>({
 				onFirstDataRendered={onFirstDataRenderedInternal}
 				onCellValueChanged={handleCellValueChanged}
 				onSelectionChanged={handleSelectionChanged}
+				onRowDataUpdated={onRowDataUpdated}
 				// State Change tracking for persistence
 				onColumnMoved={handleColumnMoved}
 				onColumnResized={handleLayoutChange}
-				onColumnVisible={handleLayoutChange}
+				onColumnVisible={(event: ColumnVisibleEvent) => {
+					handleLayoutChange();
+					if (
+						event.columns?.some(
+							(column) => column.getColId() === "vin" && !column.isVisible(),
+						)
+					)
+						onVinColumnHidden?.();
+				}}
 				onColumnPinned={handleLayoutChange}
 				onSortChanged={handleSaveState}
 				onFilterChanged={handleSaveState}
@@ -419,4 +448,187 @@ function DataGridInner<T extends { id?: string; vin?: string }>({
 }
 
 // Memoize the entire component to prevent unnecessary re-renders
-export const DataGrid = memo(DataGridInner) as typeof DataGridInner;
+const MemoizedGrid = memo(DataGridInner) as typeof DataGridInner;
+
+const VinFilterContext = createContext<{
+	activeVin: string | null;
+	clearVin: () => void;
+}>({ activeVin: null, clearVin: () => {} });
+
+function StageGrid<T extends { id?: string; vin?: string }>(
+	props: DataGridProps<T>,
+) {
+	const { data: counts } = useRelatedVinPartsQuery();
+	const [activeVin, setActiveVin] = useState<string | null>(null);
+	const api = useRef<GridApi | null>(null);
+	const pendingVin = useAppStore((state) => state.pendingVinSelection);
+	const setPendingVinSelection = useAppStore(
+		(state) => state.setPendingVinSelection,
+	);
+	const toggleVin = useCallback(
+		(vin: string) => {
+			const next = activeVin === vin ? null : vin;
+			if (next && api.current && !api.current.isDestroyed()) {
+				api.current.forEachNode((node) => {
+					if (node.isSelected() && normalizeVin(node.data?.vin ?? "") !== next)
+						node.setSelected(false);
+				});
+				props.onSelectionChange?.(api.current.getSelectedRows() as T[]);
+			}
+			setActiveVin(next);
+		},
+		[activeVin, props.onSelectionChange],
+	);
+	useEffect(() => {
+		if (props.stage !== "booking" || !activeVin || !pendingVin) return;
+		const vin = typeof pendingVin === "string" ? pendingVin : pendingVin.vin;
+		if (normalizeVin(vin) !== activeVin) setActiveVin(null);
+	}, [props.stage, activeVin, pendingVin]);
+	const rows = useMemo(
+		() =>
+			activeVin
+				? props.rowData.filter(
+						(row) => normalizeVin(row.vin ?? "") === activeVin,
+					)
+				: props.rowData,
+		[props.rowData, activeVin],
+	);
+	const columns = useMemo(
+		() =>
+			props.columnDefs.map((column) =>
+				column.field !== "vin"
+					? column
+					: {
+							...column,
+							headerComponent: VinHeader,
+							cellRendererParams: {
+								...column.cellRendererParams,
+								stage: props.stage,
+								counts,
+								activeVin,
+								onToggleVin: toggleVin,
+							},
+							headerComponentParams: {
+								...column.headerComponentParams,
+							},
+						},
+			),
+		[props.columnDefs, props.stage, counts, activeVin, toggleVin],
+	);
+	return (
+		<VinFilterContext.Provider
+			value={{ activeVin, clearVin: () => setActiveVin(null) }}
+		>
+			<MemoizedGrid
+				{...props}
+				rowData={rows}
+				columnDefs={columns}
+				onVinColumnHidden={() => setActiveVin(null)}
+				onSelectionChange={(selected) =>
+					props.onSelectionChange?.(
+						activeVin
+							? selected.filter(
+									(row) => normalizeVin(row.vin ?? "") === activeVin,
+								)
+							: selected,
+					)
+				}
+				onRowDataUpdated={(event) => {
+					props.onRowDataUpdated?.(event);
+					if (props.stage !== "booking" || !pendingVin) return;
+					const vin =
+						typeof pendingVin === "string" ? pendingVin : pendingVin.vin;
+					if (activeVin && normalizeVin(vin) !== activeVin) return;
+					const date =
+						typeof pendingVin === "string" ? undefined : pendingVin.bookingDate;
+					if (trySelectRowsByVin(event.api, vin, date))
+						setPendingVinSelection(null);
+				}}
+				onGridReady={(gridApi) => {
+					api.current = gridApi;
+					props.onGridReady?.(gridApi);
+				}}
+			/>
+		</VinFilterContext.Provider>
+	);
+}
+
+function VinHeader({
+	displayName,
+	enableSorting,
+	enableMenu,
+	enableFilterButton,
+	showColumnMenu,
+	showFilter,
+	progressSort,
+	column,
+}: IHeaderParams) {
+	const { activeVin, clearVin } = useContext(VinFilterContext);
+	const [sort, setSort] = useState(column.getSort());
+	useEffect(() => {
+		const update = () => setSort(column.getSort());
+		column.addEventListener("sortChanged", update);
+		return () => column.removeEventListener("sortChanged", update);
+	}, [column]);
+	return (
+		<span className="inline-flex items-center gap-2">
+			<button
+				type="button"
+				onClick={(event) => {
+					event.stopPropagation();
+					if (enableSorting) progressSort(event.shiftKey);
+				}}
+			>
+				{displayName}
+				{sort === "asc" ? " ↑" : sort === "desc" ? " ↓" : ""}
+			</button>
+			{enableFilterButton && (
+				<button
+					type="button"
+					aria-label="Filter VIN"
+					onClick={(event) => {
+						event.stopPropagation();
+						showFilter(event.currentTarget);
+					}}
+				>
+					☰
+				</button>
+			)}
+			{enableMenu && !enableFilterButton && (
+				<button
+					type="button"
+					aria-label="VIN column menu"
+					onClick={(event) => {
+						event.stopPropagation();
+						showColumnMenu(event.currentTarget);
+					}}
+				>
+					☰
+				</button>
+			)}
+			{activeVin && (
+				<button
+					type="button"
+					aria-label="Clear VIN filter"
+					onMouseDown={(event) => event.stopPropagation()}
+					onClick={(event) => {
+						event.stopPropagation();
+						clearVin();
+					}}
+				>
+					×
+				</button>
+			)}
+		</span>
+	);
+}
+
+export function DataGrid<T extends { id?: string; vin?: string }>(
+	props: DataGridProps<T>,
+) {
+	return isOrderStage(props.stage) ? (
+		<StageGrid {...props} />
+	) : (
+		<MemoizedGrid {...props} />
+	);
+}
