@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DataGrid } from "@/components/grid/DataGrid";
 import { VinCellRenderer } from "@/components/grid/renderers/VinCellRenderer";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useAppStore } from "@/store/useStore";
 import type { PendingRow } from "@/types";
 
 vi.mock("@/hooks/queries/useRelatedVinPartsQuery", () => ({
@@ -27,6 +28,45 @@ const columns: ColDef[] = [
 ];
 
 describe("VIN stage grid", () => {
+	it("releases a conflicting filter before selecting a booking notification", async () => {
+		let api: GridApi | undefined;
+		const user = userEvent.setup();
+		const bookingRows = [
+			{ id: "1", vin: "AAA", bookingDate: "2026-12-01" },
+			{ id: "2", vin: "BBB", bookingDate: "2026-12-01" },
+			{ id: "3", vin: "BBB", bookingDate: "2026-12-02" },
+		] as PendingRow[];
+		render(
+			<TooltipProvider>
+				<div style={{ height: 500, width: 800 }}>
+					<DataGrid
+						stage="booking"
+						rowData={bookingRows}
+						columnDefs={columns}
+						onGridReady={(value) => {
+							api = value;
+						}}
+					/>
+				</div>
+			</TooltipProvider>,
+		);
+		await waitFor(() => expect(api?.getDisplayedRowCount()).toBe(3));
+		await user.click(
+			await screen.findByRole("button", {
+				name: "Filter VIN AAA, 2 related parts",
+			}),
+		);
+		await waitFor(() => expect(api?.getDisplayedRowCount()).toBe(1));
+		act(() =>
+			useAppStore
+				.getState()
+				.setPendingVinSelection({ vin: "BBB", bookingDate: "2026-12-02" }),
+		);
+		await waitFor(() =>
+			expect(api?.getSelectedRows().map((row) => row.id)).toEqual(["3"]),
+		);
+		expect(useAppStore.getState().pendingVinSelection).toBeNull();
+	});
 	it.each([
 		["orders", 2],
 		["main", 2],
