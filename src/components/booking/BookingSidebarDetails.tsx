@@ -158,7 +158,7 @@ export const BookingSidebarDetails = ({
 										>
 											{safeFormatDate(date, "MMM d, yyyy")}{" "}
 											{deletedCustomerHistoryDates?.has(date) && (
-												<span className="ml-1.5 border-l border-current/20 pl-1.5 font-sans">
+												<span className="ml-1.5 rounded-full border border-red-500/20 bg-red-500/10 px-1.5 py-0.5 font-sans text-red-700 dark:text-red-300">
 													Deleted
 												</span>
 											)}
