@@ -26,6 +26,7 @@
 		--radius: 0.75rem;
 		/* White theme focus accent; .dark redefines it with the original value */
 		--champagne: 42 45% 40%;
+		--related-vin-accent: 239 84% 55%;
 	}
 
 	.dark {
@@ -52,6 +53,7 @@
 		--input: 240 3.7% 15.9%;
 		--ring: 48 100% 50%;
 		--champagne: 42 41.3% 52.5%;
+		--related-vin-accent: 234 89% 74%;
 	}
 }
 

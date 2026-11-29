@@ -11,6 +11,7 @@ import { useSearchResultsActions } from "@/components/shared/search/hooks/useSea
 import { useSearchResultsFilterChain } from "@/components/shared/search/hooks/useSearchResultsFilterChain";
 import { buildGlobalSearchString } from "@/components/shared/search/searchUtils";
 import type { OrderStage } from "@/domain/order/orderStage";
+import { normalizeVin } from "@/domain/order/orderWorkflow";
 import { useBulkDeleteOrdersMutation } from "@/hooks/queries/useBulkDeleteOrdersMutation";
 import { useBulkUpdateOrderStageMutation } from "@/hooks/queries/useBulkUpdateOrderStageMutation";
 import { useOrdersQuery } from "@/hooks/queries/useOrdersQuery";
@@ -25,6 +26,7 @@ import type { PendingRow } from "@/types";
 
 export const useSearchResultsState = () => {
 	const searchTerm = useAppStore((state) => state.searchTerm);
+	const searchMode = useAppStore((state) => state.searchMode ?? "text");
 	const setSearchTerm = useAppStore((state) => state.setSearchTerm);
 	const setPendingSearchSelection = useAppStore(
 		(state) => state.setPendingSearchSelection,
@@ -104,12 +106,6 @@ export const useSearchResultsState = () => {
 	const searchResults = useMemo(() => {
 		if (!searchTerm || searchTerm.trim().length === 0) return [];
 
-		const terms = searchTerm
-			.toLowerCase()
-			.split(/\s+/)
-			.filter((t) => t.length > 0);
-		if (terms.length === 0) return [];
-
 		const all = [
 			...mainData.map((r) => ({
 				...r,
@@ -143,12 +139,25 @@ export const useSearchResultsState = () => {
 			})),
 		];
 
+		if (searchMode === "vin") {
+			const targetVin = normalizeVin(searchTerm);
+			if (!targetVin) return [];
+			return all.filter((row) => normalizeVin(row.vin ?? "") === targetVin);
+		}
+
+		const terms = searchTerm
+			.toLowerCase()
+			.split(/\s+/)
+			.filter((t) => t.length > 0);
+		if (terms.length === 0) return [];
+
 		return all.filter((row) => {
 			const searchString = buildGlobalSearchString(row);
 			return terms.every((term) => searchString.includes(term));
 		});
 	}, [
 		searchTerm,
+		searchMode,
 		mainData,
 		ordersData,
 		bookingData,

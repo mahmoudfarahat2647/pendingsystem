@@ -74,8 +74,12 @@ export const Header = React.memo(function Header() {
 	useNotificationCandidatesQuery();
 	useReleaseFollowUpsQuery();
 	const searchTerm = useAppStore((state) => state.searchTerm);
+	const searchMode = useAppStore((state) => state.searchMode ?? "text");
 	const setSearchTerm = useAppStore((state) => state.setSearchTerm);
 	const [searchInput, setSearchInput] = useState(searchTerm);
+	const hasManualEditRef = useRef(false);
+	const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const lastStoreSearchRef = useRef({ searchTerm, searchMode });
 	const hasSearchInput = searchInput.trim().length > 0;
 	const { recentSearches, addSearch, removeSearch, clearAll } =
 		useRecentSearches();
@@ -204,21 +208,44 @@ export const Header = React.memo(function Header() {
 			window.removeEventListener("check-notifications", handleManualCheck);
 	}, [checkNotifications]);
 
-	// Sync local input when global search changes externally (e.g., clear buttons elsewhere)
+	// Sync local input when global search changes externally (e.g., clear buttons or VIN action)
 	useEffect(() => {
+		const prev = lastStoreSearchRef.current;
+		if (prev.searchTerm === searchTerm && prev.searchMode === searchMode) {
+			return;
+		}
+		lastStoreSearchRef.current = { searchTerm, searchMode };
+		hasManualEditRef.current = false;
+		if (debounceTimerRef.current) {
+			clearTimeout(debounceTimerRef.current);
+			debounceTimerRef.current = null;
+		}
 		setSearchInput(searchTerm);
-	}, [searchTerm]);
+	}, [searchTerm, searchMode]);
 
 	// Debounced search input (>= 300ms per workspace rules)
 	useEffect(() => {
+		if (!hasManualEditRef.current) return;
 		const timeoutId = setTimeout(() => {
-			if (searchInput !== searchTerm) {
+			debounceTimerRef.current = null;
+			hasManualEditRef.current = false;
+			if (searchInput !== searchTerm || searchMode === "vin") {
+				lastStoreSearchRef.current = {
+					searchTerm: searchInput,
+					searchMode: "text",
+				};
 				setSearchTerm(searchInput);
 				if (searchInput.trim().length >= 2) addSearch(searchInput.trim());
 			}
 		}, SEARCH_DEBOUNCE_MS);
-		return () => clearTimeout(timeoutId);
-	}, [searchInput, searchTerm, setSearchTerm, addSearch]);
+		debounceTimerRef.current = timeoutId;
+		return () => {
+			clearTimeout(timeoutId);
+			if (debounceTimerRef.current === timeoutId) {
+				debounceTimerRef.current = null;
+			}
+		};
+	}, [searchInput, searchTerm, searchMode, setSearchTerm, addSearch]);
 
 	// Close export menu when clicking outside
 	useEffect(() => {
@@ -237,6 +264,17 @@ export const Header = React.memo(function Header() {
 			document.removeEventListener("mousedown", handleClickOutside);
 		};
 	}, [isExportMenuOpen]);
+
+	const commitImmediateSearch = (term: string) => {
+		if (debounceTimerRef.current) {
+			clearTimeout(debounceTimerRef.current);
+			debounceTimerRef.current = null;
+		}
+		hasManualEditRef.current = false;
+		lastStoreSearchRef.current = { searchTerm: term, searchMode: "text" };
+		setSearchInput(term);
+		setSearchTerm(term);
+	};
 
 	const handleExport = async (company: AllowedCompany) => {
 		if (isExporting) return;
@@ -299,7 +337,10 @@ export const Header = React.memo(function Header() {
 						suppressHydrationWarning
 						placeholder="Search system (Cmd+K)..."
 						value={searchInput}
-						onChange={(e) => setSearchInput(e.target.value)}
+						onChange={(e) => {
+							hasManualEditRef.current = true;
+							setSearchInput(e.target.value);
+						}}
 						onFocus={() => {
 							setIsSearchFocused(true);
 						}}
@@ -321,10 +362,7 @@ export const Header = React.memo(function Header() {
 						{hasSearchInput && (
 							<button
 								type="button"
-								onClick={() => {
-									setSearchInput("");
-									setSearchTerm("");
-								}}
+								onClick={() => commitImmediateSearch("")}
 								aria-label="Clear search"
 								className="p-1 hover:bg-black/5 dark:hover:bg-white/10 rounded-full text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white transition-colors"
 							>
@@ -378,8 +416,7 @@ export const Header = React.memo(function Header() {
 											<button
 												type="button"
 												onClick={() => {
-													setSearchInput(term);
-													setSearchTerm(term);
+													commitImmediateSearch(term);
 													addSearch(term);
 												}}
 												className="flex-1 flex items-center gap-3 px-3 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 transition-colors text-left"
