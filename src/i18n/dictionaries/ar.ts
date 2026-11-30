@@ -21,6 +21,7 @@ export const ar: Dictionary = {
 		understood: "تم",
 		close: "إغلاق",
 		stageTransferActions: "إجراءات النقل بين المراحل",
+		printAndLabelActions: "إجراءات الطباعة والتسمية",
 	},
 	sidebar: {
 		mainNavigation: "التنقل الرئيسي",

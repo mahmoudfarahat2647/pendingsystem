@@ -21,6 +21,7 @@ export const en = {
 		understood: "Understood",
 		close: "Close",
 		stageTransferActions: "Stage transfer actions",
+		printAndLabelActions: "Print and label actions",
 	},
 	sidebar: {
 		mainNavigation: "Main navigation",

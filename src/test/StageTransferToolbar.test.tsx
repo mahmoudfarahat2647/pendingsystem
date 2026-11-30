@@ -584,3 +584,82 @@ describe("Stage transfer toolbar badge", () => {
 		expect(moveToMainButton).toBeDisabled();
 	});
 });
+
+interface PrintLabelToolbarCase {
+	name: string;
+	element: ReactElement;
+	getPrimaryTools: (container: HTMLElement) => HTMLElement[];
+}
+
+const printLabelToolbarCases: PrintLabelToolbarCase[] = [
+	{
+		name: "Orders",
+		element: <OrdersToolbar {...ordersProps} />,
+		getPrimaryTools: (container) => [
+			getButtonByIcon(container, "circle-check-big"),
+		],
+	},
+	{
+		name: "Main Sheet",
+		element: <MainSheetToolbar {...mainSheetProps} />,
+		getPrimaryTools: (container) => [
+			getButtonByIcon(container, "circle-check-big"),
+			getButtonByIcon(container, "send"),
+		],
+	},
+];
+
+describe("Print and label toolbar badge", () => {
+	beforeEach(() => {
+		useAppStore.setState({ language: "en" });
+	});
+
+	afterEach(() => {
+		useAppStore.setState({ language: "en" });
+	});
+
+	it.each(
+		printLabelToolbarCases,
+	)("$name: groups printer and tag buttons immediately before the stage transfer badge and after primary tools", ({
+		element,
+		getPrimaryTools,
+	}) => {
+		const { container } = renderWithProvider(element);
+
+		const printLabelGroup = screen.getByRole("group", {
+			name: "Print and label actions",
+		});
+		const transferGroup = screen.getByRole("group", {
+			name: "Stage transfer actions",
+		});
+		const buttons = within(printLabelGroup).getAllByRole("button");
+
+		expect(buttons.map(getLucideIconSuffix)).toEqual(["printer", "tag"]);
+		expect(isBeforeInDom(printLabelGroup, transferGroup)).toBe(true);
+		expect(printLabelGroup.nextElementSibling).toBe(transferGroup);
+
+		for (const primaryTool of getPrimaryTools(container)) {
+			expect(printLabelGroup).not.toContainElement(primaryTool);
+			expect(isBeforeInDom(primaryTool, printLabelGroup)).toBe(true);
+		}
+	});
+
+	it.each(
+		printLabelToolbarCases,
+	)('$name: renders Arabic aria-label with lang="ar" and no dir attribute', ({
+		element,
+	}) => {
+		useAppStore.setState({ language: "ar" });
+		renderWithProvider(element);
+
+		const group = screen.getByRole("group", {
+			name: "إجراءات الطباعة والتسمية",
+		});
+
+		expect(group).toHaveAttribute("lang", "ar");
+		expect(group).not.toHaveAttribute("dir");
+		expect(
+			within(group).getAllByRole("button").map(getLucideIconSuffix),
+		).toEqual(["printer", "tag"]);
+	});
+});

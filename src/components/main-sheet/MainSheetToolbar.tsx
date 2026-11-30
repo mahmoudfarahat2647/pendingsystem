@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { CopyForEmailButton } from "@/components/shared/CopyForEmailButton";
 import { LayoutSaveButton } from "@/components/shared/LayoutSaveButton";
+import { PrintLabelBadge } from "@/components/shared/PrintLabelBadge";
 import { SelectAllByVinButton } from "@/components/shared/SelectAllByVinButton";
 import { StageTransferBadge } from "@/components/shared/StageTransferBadge";
 import { VINLineCounter } from "@/components/shared/VINLineCounter";
@@ -98,41 +99,6 @@ export const MainSheetToolbar = ({
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2 bg-gray-50 dark:bg-[#141416] p-2 rounded-xl border border-black/10 dark:border-white/5">
 			<div className="flex flex-wrap items-center gap-2">
-				<div className="w-px h-6 bg-black/10 dark:bg-white/10 mx-1" />
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							type="button"
-							size="icon"
-							aria-label="Reserve"
-							className="bg-white dark:bg-[#1c1c1e] hover:bg-gray-100 dark:hover:bg-[#2c2c2e] text-gray-700 dark:text-gray-300 border-none rounded-lg h-8 w-8"
-							onClick={onReserve}
-							disabled={isLocked || selectedCount === 0}
-						>
-							<Tag className="h-4 w-4" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Reserve</TooltipContent>
-				</Tooltip>
-
-				<div className="w-px h-6 bg-black/10 dark:bg-white/10 mx-1" />
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							aria-label="Print"
-							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
-						>
-							<Printer className="h-4 w-4" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Print</TooltipContent>
-				</Tooltip>
-
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<Button
@@ -242,6 +208,40 @@ export const MainSheetToolbar = ({
 				</Tooltip>
 
 				<div className="w-px h-6 bg-black/10 dark:bg-white/10 mx-1" />
+
+				<PrintLabelBadge>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								aria-label="Print"
+								className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
+							>
+								<Printer className="h-4 w-4" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Print</TooltipContent>
+					</Tooltip>
+
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								aria-label="Reserve"
+								className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
+								onClick={onReserve}
+								disabled={isLocked || selectedCount === 0}
+							>
+								<Tag className="h-4 w-4" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Reserve</TooltipContent>
+					</Tooltip>
+				</PrintLabelBadge>
 
 				<StageTransferBadge>
 					<Tooltip>

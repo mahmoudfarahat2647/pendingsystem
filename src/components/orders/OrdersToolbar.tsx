@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { CopyForEmailButton } from "@/components/shared/CopyForEmailButton";
 import { LayoutSaveButton } from "@/components/shared/LayoutSaveButton";
+import { PrintLabelBadge } from "@/components/shared/PrintLabelBadge";
 import { SelectAllByVinButton } from "@/components/shared/SelectAllByVinButton";
 import { StageTransferBadge } from "@/components/shared/StageTransferBadge";
 import { VINLineCounter } from "@/components/shared/VINLineCounter";
@@ -204,22 +205,6 @@ export const OrdersToolbar = ({
 						<Button
 							size="icon"
 							variant="ghost"
-							aria-label="Print order"
-							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
-							onClick={onPrint}
-							disabled={selectedCount === 0}
-						>
-							<Printer className="h-3.5 w-3.5" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Print Order</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							size="icon"
-							variant="ghost"
 							aria-label="Extract"
 							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
 							onClick={onExtract}
@@ -228,22 +213,6 @@ export const OrdersToolbar = ({
 						</Button>
 					</TooltipTrigger>
 					<TooltipContent>Extract</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							size="icon"
-							variant="ghost"
-							aria-label="Set label"
-							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
-							onClick={onReserve}
-							disabled={selectedCount === 0}
-						>
-							<Tag className="h-3.5 w-3.5" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Set Label</TooltipContent>
 				</Tooltip>
 
 				<Tooltip>
@@ -325,6 +294,42 @@ export const OrdersToolbar = ({
 					</TooltipTrigger>
 					<TooltipContent>Update Status</TooltipContent>
 				</Tooltip>
+
+				<PrintLabelBadge>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								size="icon"
+								variant="ghost"
+								aria-label="Print order"
+								className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
+								onClick={onPrint}
+								disabled={selectedCount === 0}
+							>
+								<Printer className="h-3.5 w-3.5" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Print Order</TooltipContent>
+					</Tooltip>
+
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								size="icon"
+								variant="ghost"
+								aria-label="Set label"
+								className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
+								onClick={onReserve}
+								disabled={selectedCount === 0}
+							>
+								<Tag className="h-3.5 w-3.5" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Set Label</TooltipContent>
+					</Tooltip>
+				</PrintLabelBadge>
 
 				<StageTransferBadge>
 					<Tooltip>
