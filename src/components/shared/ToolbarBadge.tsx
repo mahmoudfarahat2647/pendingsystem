@@ -13,6 +13,7 @@ interface ToolbarBadgeProps {
 /**
  * Shared inline-flex pill container for grouping related toolbar actions.
  * Sets `lang` without `dir` so button order stays consistent across locales.
+ * Expects `size="icon"` `<button>` children so the pill aligns to `h-8` (32px).
  */
 export const ToolbarBadge = ({
 	label,
@@ -27,7 +28,7 @@ export const ToolbarBadge = ({
 			aria-label={label}
 			lang={lang}
 			className={cn(
-				"inline-flex flex-nowrap items-center gap-1 shrink-0 px-1.5 py-1 rounded-full border border-black/10 dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] overflow-visible",
+				"inline-flex flex-nowrap items-center gap-0.5 shrink-0 h-8 px-1 rounded-full border border-black/10 dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] overflow-visible [&_button]:size-7 [&_button]:rounded-full",
 				className,
 			)}
 		>
