@@ -92,6 +92,7 @@ export const BookingToolbar = ({
 					<TooltipTrigger asChild>
 						<Button
 							size="icon"
+							aria-label="Extract"
 							className="bg-white dark:bg-[#1c1c1e] hover:bg-gray-100 dark:hover:bg-[#2c2c2e] text-gray-700 dark:text-gray-300 border-none rounded-md h-8 w-8"
 							onClick={onExtract}
 						>
@@ -106,6 +107,7 @@ export const BookingToolbar = ({
 						<Button
 							size="icon"
 							variant="ghost"
+							aria-label="Filter"
 							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
 							onClick={onFilterToggle}
 						>
@@ -128,6 +130,7 @@ export const BookingToolbar = ({
 						<Button
 							size="icon"
 							variant="ghost"
+							aria-label="Reserve/Print Label"
 							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
 							onClick={onReserve}
 							disabled={selectedRows.length === 0}
@@ -145,6 +148,7 @@ export const BookingToolbar = ({
 								<Button
 									variant="ghost"
 									size="icon"
+									aria-label="Update Status"
 									className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
 									disabled={selectedRows.length === 0}
 								>
@@ -184,27 +188,6 @@ export const BookingToolbar = ({
 					<TooltipContent>Update Status</TooltipContent>
 				</Tooltip>
 
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							size="icon"
-							variant="ghost"
-							className="text-green-500/80 hover:text-green-500 h-8 w-8"
-							onClick={onRebook}
-							disabled={selectedRows.length === 0 || draftDirty || hasMixedVins}
-						>
-							<Calendar className="h-3.5 w-3.5" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>
-						{hasMixedVins
-							? "Mixed customers selected"
-							: draftDirty
-								? "Save draft first"
-								: "Reschedule Booking"}
-					</TooltipContent>
-				</Tooltip>
-
 				<div className="w-px h-5 bg-black/10 dark:bg-white/10 mx-1" />
 
 				<StageTransferBadge>
@@ -213,6 +196,31 @@ export const BookingToolbar = ({
 							<Button
 								size="icon"
 								variant="ghost"
+								aria-label="Reschedule Booking"
+								className="text-green-500/80 hover:text-green-500 h-8 w-8"
+								onClick={onRebook}
+								disabled={
+									selectedRows.length === 0 || draftDirty || hasMixedVins
+								}
+							>
+								<Calendar className="h-3.5 w-3.5" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>
+							{hasMixedVins
+								? "Mixed customers selected"
+								: draftDirty
+									? "Save draft first"
+									: "Reschedule Booking"}
+						</TooltipContent>
+					</Tooltip>
+
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								size="icon"
+								variant="ghost"
+								aria-label="Archive"
 								className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
 								onClick={onArchive}
 								disabled={selectedRows.length === 0 || hasMixedVins}
@@ -230,6 +238,7 @@ export const BookingToolbar = ({
 							<Button
 								size="icon"
 								variant="ghost"
+								aria-label="Freeze"
 								className="text-sky-600 dark:text-sky-400 hover:text-sky-600 dark:hover:text-sky-300 hover:bg-sky-500/10 h-8 w-8"
 								onClick={onFreeze}
 								disabled={selectedRows.length === 0 || hasMixedVins}
@@ -247,6 +256,7 @@ export const BookingToolbar = ({
 							<Button
 								size="icon"
 								variant="ghost"
+								aria-label="Reorder"
 								className="text-orange-500/80 hover:text-orange-500 h-8 w-8"
 								onClick={onReorder}
 								disabled={selectedRows.length === 0 || hasMixedVins}
@@ -280,6 +290,7 @@ export const BookingToolbar = ({
 						<Button
 							size="icon"
 							variant="ghost"
+							aria-label="Delete"
 							className="text-red-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 h-8 w-8"
 							onClick={onDelete}
 							disabled={selectedRows.length === 0}

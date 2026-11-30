@@ -218,7 +218,7 @@ interface ToolbarTestCase {
 	name: string;
 	element: ReactElement;
 	expectedIcons: string[];
-	getPrecedingControls: (container: HTMLElement) => Element[];
+	getPrecedingControls: (container: HTMLElement) => HTMLElement[];
 }
 
 const toolbarCases: ToolbarTestCase[] = [
@@ -228,13 +228,14 @@ const toolbarCases: ToolbarTestCase[] = [
 		expectedIcons: ["calendar", "archive", "snowflake", "phone", "rotate-ccw"],
 		getPrecedingControls: (container) => [
 			getButtonByIcon(container, "filter"),
+			getButtonByIcon(container, "circle-check-big"),
 			getButtonByIcon(container, "send"),
 		],
 	},
 	{
 		name: "Orders",
 		element: <OrdersToolbar {...ordersProps} />,
-		expectedIcons: ["archive", "snowflake", "calendar", "phone", "file-check"],
+		expectedIcons: ["archive", "snowflake", "calendar", "phone"],
 		getPrecedingControls: (container) => [
 			getButtonByIcon(container, "filter"),
 			getButtonByIcon(container, "circle-check-big"),
@@ -261,17 +262,22 @@ const toolbarCases: ToolbarTestCase[] = [
 		],
 		getPrecedingControls: (container) => [
 			getButtonByIcon(container, "filter"),
-			screen.getByLabelText("Filter repair system"),
+			getButtonByIcon(container, "circle-check-big"),
 		],
 	},
 	{
 		name: "Booking",
 		element: <BookingToolbar {...bookingProps} />,
-		expectedIcons: ["archive", "snowflake", "rotate-ccw", "file-check"],
+		expectedIcons: [
+			"calendar",
+			"archive",
+			"snowflake",
+			"rotate-ccw",
+			"file-check",
+		],
 		getPrecedingControls: (container) => [
 			getButtonByIcon(container, "filter"),
 			getButtonByIcon(container, "save"),
-			getButtonByIcon(container, "calendar"),
 		],
 	},
 	{
@@ -316,7 +322,12 @@ const hiddenMoveToMainCases: HiddenMoveToMainCase[] = [
 	{
 		name: "Booking",
 		element: <BookingToolbar {...bookingProps} canMoveToMain={false} />,
-		expectedIconsWithoutMoveToMain: ["archive", "snowflake", "rotate-ccw"],
+		expectedIconsWithoutMoveToMain: [
+			"calendar",
+			"archive",
+			"snowflake",
+			"rotate-ccw",
+		],
 	},
 	{
 		name: "Archive",
@@ -398,7 +409,7 @@ describe("Stage transfer toolbar badge", () => {
 		});
 
 		for (const primaryControl of getPrecedingControls(container)) {
-			expect(group).not.toContainElement(primaryControl as HTMLElement);
+			expect(group).not.toContainElement(primaryControl);
 			expect(isBeforeInDom(primaryControl, group)).toBe(true);
 		}
 
@@ -406,7 +417,7 @@ describe("Stage transfer toolbar badge", () => {
 		expect(isBeforeInDom(group, copyForEmailButton)).toBe(true);
 	});
 
-	it("keeps Main Sheet Share immediately before the group and disables all 5 transfers when locked", () => {
+	it("places Main Sheet Share beside Update Status before the group, renders part status filters after the group, and disables all 5 transfers when locked", () => {
 		const { container } = renderWithProvider(
 			<MainSheetToolbar {...mainSheetProps} isLocked={true} />,
 		);
@@ -414,10 +425,29 @@ describe("Stage transfer toolbar badge", () => {
 		const group = screen.getByRole("group", {
 			name: "Stage transfer actions",
 		});
+		const updateStatusButton = getButtonByIcon(container, "circle-check-big");
 		const sendButton = getButtonByIcon(container, "send");
+		const copyForEmailButton = screen.getByRole("button", {
+			name: "Copy for Email",
+		});
+		const pendingStatusFilter = Array.from(
+			container.querySelectorAll("button"),
+		).find(
+			(button) =>
+				button.classList.contains("rounded-full") &&
+				button.style.backgroundColor === "rgb(245, 158, 11)",
+		);
 
 		expect(group).not.toContainElement(sendButton);
-		expect(sendButton.nextElementSibling).toBe(group);
+		expect(updateStatusButton.nextElementSibling).toBe(sendButton);
+		expect(isBeforeInDom(sendButton, group)).toBe(true);
+
+		if (!pendingStatusFilter) {
+			throw new Error("Expected Pending status filter button to render");
+		}
+		expect(group).not.toContainElement(pendingStatusFilter);
+		expect(isBeforeInDom(group, pendingStatusFilter)).toBe(true);
+		expect(isBeforeInDom(pendingStatusFilter, copyForEmailButton)).toBe(true);
 
 		const transferButtons = within(group).getAllByRole("button");
 		expect(transferButtons).toHaveLength(5);
@@ -426,7 +456,7 @@ describe("Stage transfer toolbar badge", () => {
 		}
 	});
 
-	it("places Commit to main sheet inside Orders group and keeps it disabled with zero selected rows", () => {
+	it("places Commit to main sheet outside and after Orders group and keeps it disabled with zero selected rows", () => {
 		renderWithProvider(
 			<OrdersToolbar {...ordersProps} selectedCount={0} selectedRows={[]} />,
 		);
@@ -434,10 +464,12 @@ describe("Stage transfer toolbar badge", () => {
 		const group = screen.getByRole("group", {
 			name: "Stage transfer actions",
 		});
-		const commitButton = within(group).getByRole("button", {
+		const commitButton = screen.getByRole("button", {
 			name: "Commit to main sheet",
 		});
 
+		expect(group).not.toContainElement(commitButton);
+		expect(isBeforeInDom(group, commitButton)).toBe(true);
 		expect(commitButton).toBeDisabled();
 	});
 
@@ -463,19 +495,27 @@ describe("Stage transfer toolbar badge", () => {
 		expect(within(emptyGroup).getByRole("button")).toBeDisabled();
 	});
 
-	it("keeps the Call List customer counter outside the transfer badge", () => {
+	it("places the Call List repair system filter and customer counter outside and after the transfer badge", () => {
 		renderWithProvider(<CallListToolbar {...callListProps} />);
 
 		const group = screen.getByRole("group", {
 			name: "Stage transfer actions",
 		});
+		const repairSystemFilter = screen.getByLabelText("Filter repair system");
+		const copyForEmailButton = screen.getByRole("button", {
+			name: "Copy for Email",
+		});
 		const customerCounter = screen.getByText(/Customers?/i);
+
+		expect(group).not.toContainElement(repairSystemFilter);
+		expect(isBeforeInDom(group, repairSystemFilter)).toBe(true);
+		expect(isBeforeInDom(repairSystemFilter, copyForEmailButton)).toBe(true);
 
 		expect(group).not.toContainElement(customerCounter);
 		expect(isBeforeInDom(group, customerCounter)).toBe(true);
 	});
 
-	it("keeps Booking reschedule outside and before the group while placing Archive reschedule inside the group", () => {
+	it("places both Booking and Archive reschedule inside the transfer group", () => {
 		const { container: bookingContainer, unmount } = renderWithProvider(
 			<BookingToolbar {...bookingProps} />,
 		);
@@ -483,9 +523,11 @@ describe("Stage transfer toolbar badge", () => {
 			name: "Stage transfer actions",
 		});
 		const bookingCalendar = getButtonByIcon(bookingContainer, "calendar");
+		const bookingArchive = getButtonByIcon(bookingContainer, "archive");
 
-		expect(bookingGroup).not.toContainElement(bookingCalendar);
-		expect(isBeforeInDom(bookingCalendar, bookingGroup)).toBe(true);
+		expect(bookingGroup).toContainElement(bookingCalendar);
+		expect(bookingGroup).toContainElement(bookingArchive);
+		expect(isBeforeInDom(bookingCalendar, bookingArchive)).toBe(true);
 		unmount();
 
 		const { container: archiveContainer } = renderWithProvider(

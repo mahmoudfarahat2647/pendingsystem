@@ -105,6 +105,7 @@ export const MainSheetToolbar = ({
 						<Button
 							type="button"
 							size="icon"
+							aria-label="Reserve"
 							className="bg-white dark:bg-[#1c1c1e] hover:bg-gray-100 dark:hover:bg-[#2c2c2e] text-gray-700 dark:text-gray-300 border-none rounded-lg h-8 w-8"
 							onClick={onReserve}
 							disabled={isLocked || selectedCount === 0}
@@ -123,6 +124,7 @@ export const MainSheetToolbar = ({
 							type="button"
 							variant="ghost"
 							size="icon"
+							aria-label="Print"
 							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
 						>
 							<Printer className="h-4 w-4" />
@@ -137,6 +139,7 @@ export const MainSheetToolbar = ({
 							type="button"
 							variant="ghost"
 							size="icon"
+							aria-label="Extract"
 							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
 							onClick={onExtract}
 						>
@@ -152,6 +155,7 @@ export const MainSheetToolbar = ({
 							type="button"
 							variant="ghost"
 							size="icon"
+							aria-label="Filter"
 							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
 							onClick={onFilterToggle}
 						>
@@ -177,6 +181,7 @@ export const MainSheetToolbar = ({
 									type="button"
 									variant="ghost"
 									size="icon"
+									aria-label="Update Status"
 									className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
 									disabled={isLocked || selectedCount === 0}
 								>
@@ -221,57 +226,13 @@ export const MainSheetToolbar = ({
 					<TooltipContent>Update Status</TooltipContent>
 				</Tooltip>
 
-				<div className="w-px h-6 bg-black/10 dark:bg-white/10 mx-1" />
-
-				<div className="flex items-center gap-1.5 px-2">
-					{partStatuses?.map((status: PartStatusDef) => {
-						const isHex =
-							status.color?.startsWith("#") || status.color?.startsWith("rgb");
-						const buttonStyle = isHex
-							? { backgroundColor: status.color }
-							: undefined;
-						const colorClass = isHex
-							? ""
-							: status.color?.replace?.("text-", "bg-")?.split?.(" ")?.[0] ||
-								"bg-gray-400";
-
-						return (
-							<Tooltip key={status.id}>
-								<TooltipTrigger asChild>
-									<button
-										type="button"
-										onClick={() => onFilterChange?.(status.label)}
-										className={cn(
-											"w-3 h-3 rounded-full transition-all duration-200 hover:scale-125 hover:shadow-[0_0_8px_rgba(255,255,255,0.2)]",
-											colorClass,
-											activeFilter === status.label
-												? "ring-2 ring-black dark:ring-white ring-offset-2 ring-offset-[#141416] scale-110"
-												: "opacity-40 grayscale-[0.5] hover:opacity-100 hover:grayscale-0",
-										)}
-										style={buttonStyle}
-									/>
-								</TooltipTrigger>
-								<TooltipContent>{status.label}</TooltipContent>
-							</Tooltip>
-						);
-					})}
-					{activeFilter && (
-						<button
-							type="button"
-							onClick={() => onFilterChange?.(null)}
-							className="text-[10px] text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 ml-1 font-bold uppercase tracking-wider"
-						>
-							Clear
-						</button>
-					)}
-				</div>
-
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<Button
 							type="button"
 							variant="ghost"
 							size="icon"
+							aria-label="Share"
 							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
 						>
 							<Send className="h-4 w-4" />
@@ -280,6 +241,8 @@ export const MainSheetToolbar = ({
 					<TooltipContent>Share</TooltipContent>
 				</Tooltip>
 
+				<div className="w-px h-6 bg-black/10 dark:bg-white/10 mx-1" />
+
 				<StageTransferBadge>
 					<Tooltip>
 						<TooltipTrigger asChild>
@@ -287,6 +250,7 @@ export const MainSheetToolbar = ({
 								type="button"
 								variant="ghost"
 								size="icon"
+								aria-label="Booking"
 								className={cn(
 									"h-8 w-8 transition-colors",
 									isSingleVin && !isLocked
@@ -314,6 +278,7 @@ export const MainSheetToolbar = ({
 								type="button"
 								variant="ghost"
 								size="icon"
+								aria-label="Archive"
 								className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
 								disabled={isLocked || selectedCount === 0}
 								onClick={onArchive}
@@ -330,6 +295,7 @@ export const MainSheetToolbar = ({
 								type="button"
 								variant="ghost"
 								size="icon"
+								aria-label="Freeze"
 								className="text-sky-600 dark:text-sky-400 hover:text-sky-600 dark:hover:text-sky-300 hover:bg-sky-500/10 h-8 w-8"
 								disabled={isLocked || selectedCount === 0}
 								onClick={onFreeze}
@@ -346,6 +312,7 @@ export const MainSheetToolbar = ({
 								type="button"
 								variant="ghost"
 								size="icon"
+								aria-label="Send to Call List"
 								onClick={onSendToCallList}
 								disabled={isLocked || selectedCount === 0}
 								className="text-orange-500/80 hover:text-orange-500 hover:bg-orange-500/10 h-8 w-8"
@@ -362,6 +329,7 @@ export const MainSheetToolbar = ({
 								type="button"
 								variant="ghost"
 								size="icon"
+								aria-label="Reorder"
 								onClick={onReorder}
 								disabled={isLocked || selectedCount === 0}
 								className="text-orange-500/80 hover:text-orange-500 hover:bg-orange-500/10 h-8 w-8"
@@ -372,6 +340,51 @@ export const MainSheetToolbar = ({
 						<TooltipContent>Reorder</TooltipContent>
 					</Tooltip>
 				</StageTransferBadge>
+
+				<div className="flex items-center gap-1.5 px-2">
+					{partStatuses?.map((status: PartStatusDef) => {
+						const isHex =
+							status.color?.startsWith("#") || status.color?.startsWith("rgb");
+						const buttonStyle = isHex
+							? { backgroundColor: status.color }
+							: undefined;
+						const colorClass = isHex
+							? ""
+							: status.color?.replace?.("text-", "bg-")?.split?.(" ")?.[0] ||
+								"bg-gray-400";
+
+						return (
+							<Tooltip key={status.id}>
+								<TooltipTrigger asChild>
+									<button
+										type="button"
+										aria-label={`Filter status: ${status.label}`}
+										aria-pressed={activeFilter === status.label}
+										onClick={() => onFilterChange?.(status.label)}
+										className={cn(
+											"w-3 h-3 rounded-full transition-all duration-200 hover:scale-125 hover:shadow-[0_0_8px_rgba(255,255,255,0.2)]",
+											colorClass,
+											activeFilter === status.label
+												? "ring-2 ring-black dark:ring-white ring-offset-2 ring-offset-gray-50 dark:ring-offset-[#141416] scale-110"
+												: "opacity-40 grayscale-[0.5] hover:opacity-100 hover:grayscale-0",
+										)}
+										style={buttonStyle}
+									/>
+								</TooltipTrigger>
+								<TooltipContent>{status.label}</TooltipContent>
+							</Tooltip>
+						);
+					})}
+					{activeFilter && (
+						<button
+							type="button"
+							onClick={() => onFilterChange?.(null)}
+							className="text-[10px] text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 ml-1 font-bold uppercase tracking-wider"
+						>
+							Clear
+						</button>
+					)}
+				</div>
 			</div>
 
 			<div className="flex flex-wrap items-center gap-2 ml-auto shrink-0">
@@ -388,6 +401,7 @@ export const MainSheetToolbar = ({
 							type="button"
 							size="icon"
 							variant="ghost"
+							aria-label={isLocked ? "Unlock Sheet" : "Lock Sheet"}
 							className={cn(
 								"h-8 w-8 rounded-lg transition-all duration-200",
 								isLocked
@@ -414,6 +428,7 @@ export const MainSheetToolbar = ({
 							type="button"
 							size="icon"
 							variant="ghost"
+							aria-label="Delete"
 							className="text-red-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 h-8 w-8"
 							onClick={onDelete}
 							disabled={isLocked || selectedCount === 0}

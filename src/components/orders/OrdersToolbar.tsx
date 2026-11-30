@@ -401,21 +401,21 @@ export const OrdersToolbar = ({
 						</TooltipTrigger>
 						<TooltipContent>Send to Call List</TooltipContent>
 					</Tooltip>
-
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<Button
-								className="bg-green-600 hover:bg-green-500 text-white border-none rounded-md h-8 w-28"
-								aria-label="Commit to main sheet"
-								onClick={onCommit}
-								disabled={selectedCount === 0}
-							>
-								<FileCheck className="h-5 w-5" />
-							</Button>
-						</TooltipTrigger>
-						<TooltipContent>Commit to Main Sheet</TooltipContent>
-					</Tooltip>
 				</StageTransferBadge>
+
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							className="bg-green-600 hover:bg-green-500 text-white border-none rounded-md h-8 w-28"
+							aria-label="Commit to main sheet"
+							onClick={onCommit}
+							disabled={selectedCount === 0}
+						>
+							<FileCheck className="h-5 w-5" />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>Commit to Main Sheet</TooltipContent>
+				</Tooltip>
 			</div>
 
 			<div

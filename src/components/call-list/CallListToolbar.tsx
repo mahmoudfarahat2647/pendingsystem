@@ -96,6 +96,7 @@ export function CallListToolbar({
 					<TooltipTrigger asChild>
 						<Button
 							size="icon"
+							aria-label="Extract"
 							className="bg-white dark:bg-[#1c1c1e] hover:bg-gray-100 dark:hover:bg-[#2c2c2e] text-gray-700 dark:text-gray-300 border-none rounded-md h-8 w-8"
 							onClick={onExtract}
 						>
@@ -110,6 +111,7 @@ export function CallListToolbar({
 						<Button
 							size="icon"
 							variant="ghost"
+							aria-label="Filter"
 							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
 							onClick={onFilterToggle}
 						>
@@ -132,6 +134,7 @@ export function CallListToolbar({
 						<Button
 							size="icon"
 							variant="ghost"
+							aria-label="Reserve/Print Label"
 							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
 							onClick={onReserve}
 							disabled={selectedRows.length === 0}
@@ -149,6 +152,7 @@ export function CallListToolbar({
 								<Button
 									variant="ghost"
 									size="icon"
+									aria-label="Update Status"
 									className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
 									disabled={selectedRows.length === 0}
 								>
@@ -190,21 +194,13 @@ export function CallListToolbar({
 
 				<div className="w-px h-5 bg-black/10 dark:bg-white/10 mx-1" />
 
-				<RowValueFilter
-					options={repairSystemOptions}
-					value={selectedRepairSystems}
-					onChange={onRepairSystemsChange}
-					placeholder="Repair system"
-					ariaLabel="Filter repair system"
-					emptyText="No repair systems found."
-				/>
-
 				<StageTransferBadge>
 					<Tooltip>
 						<TooltipTrigger asChild>
 							<Button
 								size="icon"
 								variant="ghost"
+								aria-label="Send to Booking"
 								className="text-green-500/80 hover:text-green-500 h-8 w-8"
 								disabled={selectedRows.length === 0}
 								onClick={onSendToBooking}
@@ -220,6 +216,7 @@ export function CallListToolbar({
 							<Button
 								size="icon"
 								variant="ghost"
+								aria-label="Send to Reorder"
 								className="text-orange-500/80 hover:text-orange-500 h-8 w-8"
 								disabled={selectedRows.length === 0}
 								onClick={onReorder}
@@ -235,6 +232,7 @@ export function CallListToolbar({
 							<Button
 								size="icon"
 								variant="ghost"
+								aria-label="Archive"
 								className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
 								disabled={selectedRows.length === 0}
 								onClick={onArchive}
@@ -250,6 +248,7 @@ export function CallListToolbar({
 							<Button
 								size="icon"
 								variant="ghost"
+								aria-label="Freeze"
 								className="text-sky-600 dark:text-sky-400 hover:text-sky-600 dark:hover:text-sky-300 hover:bg-sky-500/10 h-8 w-8"
 								disabled={selectedRows.length === 0}
 								onClick={onFreeze}
@@ -267,6 +266,15 @@ export function CallListToolbar({
 						/>
 					)}
 				</StageTransferBadge>
+
+				<RowValueFilter
+					options={repairSystemOptions}
+					value={selectedRepairSystems}
+					onChange={onRepairSystemsChange}
+					placeholder="Repair system"
+					ariaLabel="Filter repair system"
+					emptyText="No repair systems found."
+				/>
 			</div>
 
 			<div className="flex flex-wrap items-center gap-1.5 ml-auto shrink-0">
@@ -282,6 +290,7 @@ export function CallListToolbar({
 						<Button
 							size="icon"
 							variant="ghost"
+							aria-label="Delete"
 							className="text-red-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 h-8 w-8"
 							onClick={onDelete}
 							disabled={selectedRows.length === 0}
