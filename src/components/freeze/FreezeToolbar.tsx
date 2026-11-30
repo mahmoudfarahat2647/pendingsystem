@@ -5,6 +5,7 @@ import { Download, Filter, MoveRight } from "lucide-react";
 import { CopyForEmailButton } from "@/components/shared/CopyForEmailButton";
 import { LayoutSaveButton } from "@/components/shared/LayoutSaveButton";
 import { SelectAllByVinButton } from "@/components/shared/SelectAllByVinButton";
+import { StageTransferBadge } from "@/components/shared/StageTransferBadge";
 import { VINLineCounter } from "@/components/shared/VINLineCounter";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,8 +47,8 @@ export function FreezeToolbar({
 	const copyForEmailRows = useCopyForEmailRows(selectedRows, gridApi);
 
 	return (
-		<div className="flex items-center justify-between bg-gray-50 dark:bg-[#141416] p-1.5 rounded-lg border border-black/10 dark:border-white/5">
-			<div className="flex items-center gap-1.5">
+		<div className="flex flex-wrap items-center justify-between gap-2 bg-gray-50 dark:bg-[#141416] p-1.5 rounded-lg border border-black/10 dark:border-white/5">
+			<div className="flex flex-wrap items-center gap-1.5">
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<Button
@@ -85,23 +86,25 @@ export function FreezeToolbar({
 
 				<div className="w-px h-5 bg-black/10 dark:bg-white/10 mx-1" />
 
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							size="icon"
-							variant="ghost"
-							className="text-sky-600/80 dark:text-sky-400/80 hover:text-sky-600 dark:hover:text-sky-400 h-8 w-8"
-							onClick={onMoveTo}
-							disabled={selectedRows.length === 0 || !onMoveTo}
-						>
-							<MoveRight className="h-3.5 w-3.5" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Move to… (unfreeze)</TooltipContent>
-				</Tooltip>
+				<StageTransferBadge>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								size="icon"
+								variant="ghost"
+								className="text-sky-600/80 dark:text-sky-400/80 hover:text-sky-600 dark:hover:text-sky-400 h-8 w-8"
+								onClick={onMoveTo}
+								disabled={selectedRows.length === 0 || !onMoveTo}
+							>
+								<MoveRight className="h-3.5 w-3.5" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Move to… (unfreeze)</TooltipContent>
+					</Tooltip>
+				</StageTransferBadge>
 			</div>
 
-			<div className="flex items-center gap-1.5">
+			<div className="flex flex-wrap items-center gap-1.5 ml-auto shrink-0">
 				<CopyForEmailButton rows={copyForEmailRows} />
 				<SelectAllByVinButton
 					onSelectAllByVin={onSelectAllByVin}

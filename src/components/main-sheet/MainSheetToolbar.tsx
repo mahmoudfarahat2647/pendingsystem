@@ -19,7 +19,9 @@ import {
 } from "lucide-react";
 import { CopyForEmailButton } from "@/components/shared/CopyForEmailButton";
 import { LayoutSaveButton } from "@/components/shared/LayoutSaveButton";
+import { PrintLabelBadge } from "@/components/shared/PrintLabelBadge";
 import { SelectAllByVinButton } from "@/components/shared/SelectAllByVinButton";
+import { StageTransferBadge } from "@/components/shared/StageTransferBadge";
 import { VINLineCounter } from "@/components/shared/VINLineCounter";
 import { Button } from "@/components/ui/button";
 import {
@@ -95,152 +97,15 @@ export const MainSheetToolbar = ({
 	const isSingleVin = selectedRows.length > 0 && uniqueVins.size === 1;
 
 	return (
-		<div className="flex items-center justify-between bg-gray-50 dark:bg-[#141416] p-2 rounded-xl border border-black/10 dark:border-white/5">
-			<div className="flex items-center gap-2">
-				<div className="w-px h-6 bg-black/10 dark:bg-white/10 mx-1" />
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							type="button"
-							size="icon"
-							className="bg-white dark:bg-[#1c1c1e] hover:bg-gray-100 dark:hover:bg-[#2c2c2e] text-gray-700 dark:text-gray-300 border-none rounded-lg h-8 w-8"
-							onClick={onReserve}
-							disabled={isLocked || selectedCount === 0}
-						>
-							<Tag className="h-4 w-4" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Reserve</TooltipContent>
-				</Tooltip>
-
-				<div className="w-px h-6 bg-black/10 dark:bg-white/10 mx-1" />
-
+		<div className="flex flex-wrap items-center justify-between gap-2 bg-gray-50 dark:bg-[#141416] p-2 rounded-xl border border-black/10 dark:border-white/5">
+			<div className="flex flex-wrap items-center gap-2">
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<Button
 							type="button"
 							variant="ghost"
 							size="icon"
-							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
-						>
-							<Send className="h-4 w-4" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Share</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
-						>
-							<Printer className="h-4 w-4" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Print</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							className={cn(
-								"h-8 w-8 transition-colors",
-								isSingleVin && !isLocked
-									? "text-green-500 hover:text-green-600 dark:hover:text-green-400 hover:bg-green-500/10"
-									: "text-gray-500 dark:text-gray-600 cursor-not-allowed opacity-50",
-							)}
-							disabled={isLocked || !isSingleVin}
-							onClick={onBooking}
-						>
-							<Calendar className="h-4 w-4" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>
-						{!isSingleVin && selectedCount > 0
-							? "Select items for a single VIN to book"
-							: isLocked
-								? "Sheet is locked"
-								: "Booking"}
-					</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
-							disabled={isLocked || selectedCount === 0}
-							onClick={onArchive}
-						>
-							<Archive className="h-4 w-4" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Archive</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							className="text-sky-600 dark:text-sky-400 hover:text-sky-600 dark:hover:text-sky-300 hover:bg-sky-500/10 h-8 w-8"
-							disabled={isLocked || selectedCount === 0}
-							onClick={onFreeze}
-						>
-							<Snowflake className="h-4 w-4" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Freeze</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							onClick={onSendToCallList}
-							disabled={isLocked || selectedCount === 0}
-							className="text-orange-500/80 hover:text-orange-500 hover:bg-orange-500/10 h-8 w-8"
-						>
-							<Phone className="h-4 w-4" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Send to Call List</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							onClick={onReorder}
-							disabled={isLocked || selectedCount === 0}
-							className="text-orange-500/80 hover:text-orange-500 hover:bg-orange-500/10 h-8 w-8"
-						>
-							<RotateCcw className="h-4 w-4" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Reorder</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
+							aria-label="Extract"
 							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
 							onClick={onExtract}
 						>
@@ -256,6 +121,7 @@ export const MainSheetToolbar = ({
 							type="button"
 							variant="ghost"
 							size="icon"
+							aria-label="Filter"
 							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
 							onClick={onFilterToggle}
 						>
@@ -281,6 +147,7 @@ export const MainSheetToolbar = ({
 									type="button"
 									variant="ghost"
 									size="icon"
+									aria-label="Update Status"
 									className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
 									disabled={isLocked || selectedCount === 0}
 								>
@@ -325,7 +192,154 @@ export const MainSheetToolbar = ({
 					<TooltipContent>Update Status</TooltipContent>
 				</Tooltip>
 
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon"
+							aria-label="Share"
+							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
+						>
+							<Send className="h-4 w-4" />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>Share</TooltipContent>
+				</Tooltip>
+
 				<div className="w-px h-6 bg-black/10 dark:bg-white/10 mx-1" />
+
+				<PrintLabelBadge>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								aria-label="Print"
+								className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
+							>
+								<Printer className="h-4 w-4" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Print</TooltipContent>
+					</Tooltip>
+
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								aria-label="Reserve"
+								className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
+								onClick={onReserve}
+								disabled={isLocked || selectedCount === 0}
+							>
+								<Tag className="h-4 w-4" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Reserve</TooltipContent>
+					</Tooltip>
+				</PrintLabelBadge>
+
+				<StageTransferBadge>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								aria-label="Booking"
+								className={cn(
+									"h-8 w-8 transition-colors",
+									isSingleVin && !isLocked
+										? "text-green-500 hover:text-green-600 dark:hover:text-green-400 hover:bg-green-500/10"
+										: "text-gray-500 dark:text-gray-600 cursor-not-allowed opacity-50",
+								)}
+								disabled={isLocked || !isSingleVin}
+								onClick={onBooking}
+							>
+								<Calendar className="h-4 w-4" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>
+							{!isSingleVin && selectedCount > 0
+								? "Select items for a single VIN to book"
+								: isLocked
+									? "Sheet is locked"
+									: "Booking"}
+						</TooltipContent>
+					</Tooltip>
+
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								aria-label="Archive"
+								className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
+								disabled={isLocked || selectedCount === 0}
+								onClick={onArchive}
+							>
+								<Archive className="h-4 w-4" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Archive</TooltipContent>
+					</Tooltip>
+
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								aria-label="Freeze"
+								className="text-sky-600 dark:text-sky-400 hover:text-sky-600 dark:hover:text-sky-300 hover:bg-sky-500/10 h-8 w-8"
+								disabled={isLocked || selectedCount === 0}
+								onClick={onFreeze}
+							>
+								<Snowflake className="h-4 w-4" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Freeze</TooltipContent>
+					</Tooltip>
+
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								aria-label="Send to Call List"
+								onClick={onSendToCallList}
+								disabled={isLocked || selectedCount === 0}
+								className="text-orange-500/80 hover:text-orange-500 hover:bg-orange-500/10 h-8 w-8"
+							>
+								<Phone className="h-4 w-4" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Send to Call List</TooltipContent>
+					</Tooltip>
+
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								aria-label="Reorder"
+								onClick={onReorder}
+								disabled={isLocked || selectedCount === 0}
+								className="text-orange-500/80 hover:text-orange-500 hover:bg-orange-500/10 h-8 w-8"
+							>
+								<RotateCcw className="h-4 w-4" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Reorder</TooltipContent>
+					</Tooltip>
+				</StageTransferBadge>
 
 				<div className="flex items-center gap-1.5 px-2">
 					{partStatuses?.map((status: PartStatusDef) => {
@@ -344,12 +358,14 @@ export const MainSheetToolbar = ({
 								<TooltipTrigger asChild>
 									<button
 										type="button"
+										aria-label={`Filter status: ${status.label}`}
+										aria-pressed={activeFilter === status.label}
 										onClick={() => onFilterChange?.(status.label)}
 										className={cn(
 											"w-3 h-3 rounded-full transition-all duration-200 hover:scale-125 hover:shadow-[0_0_8px_rgba(255,255,255,0.2)]",
 											colorClass,
 											activeFilter === status.label
-												? "ring-2 ring-black dark:ring-white ring-offset-2 ring-offset-[#141416] scale-110"
+												? "ring-2 ring-black dark:ring-white ring-offset-2 ring-offset-gray-50 dark:ring-offset-[#141416] scale-110"
 												: "opacity-40 grayscale-[0.5] hover:opacity-100 hover:grayscale-0",
 										)}
 										style={buttonStyle}
@@ -371,7 +387,7 @@ export const MainSheetToolbar = ({
 				</div>
 			</div>
 
-			<div className="flex items-center gap-2">
+			<div className="flex flex-wrap items-center gap-2 ml-auto shrink-0">
 				<CopyForEmailButton rows={copyForEmailRows} />
 				<SelectAllByVinButton
 					onSelectAllByVin={onSelectAllByVin}
@@ -385,6 +401,7 @@ export const MainSheetToolbar = ({
 							type="button"
 							size="icon"
 							variant="ghost"
+							aria-label={isLocked ? "Unlock Sheet" : "Lock Sheet"}
 							className={cn(
 								"h-8 w-8 rounded-lg transition-all duration-200",
 								isLocked
@@ -411,6 +428,7 @@ export const MainSheetToolbar = ({
 							type="button"
 							size="icon"
 							variant="ghost"
+							aria-label="Delete"
 							className="text-red-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 h-8 w-8"
 							onClick={onDelete}
 							disabled={isLocked || selectedCount === 0}
