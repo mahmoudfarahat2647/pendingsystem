@@ -21,6 +21,7 @@ import {
 import { CopyForEmailButton } from "@/components/shared/CopyForEmailButton";
 import { LayoutSaveButton } from "@/components/shared/LayoutSaveButton";
 import { SelectAllByVinButton } from "@/components/shared/SelectAllByVinButton";
+import { StageTransferBadge } from "@/components/shared/StageTransferBadge";
 import { VINLineCounter } from "@/components/shared/VINLineCounter";
 import { Button } from "@/components/ui/button";
 import {
@@ -102,11 +103,11 @@ export const OrdersToolbar = ({
 
 	return (
 		<div
-			className="flex items-center justify-between bg-gray-50 dark:bg-[#141416] p-1.5 rounded-lg border border-black/10 dark:border-white/5"
+			className="flex flex-wrap items-center justify-between gap-2 bg-gray-50 dark:bg-[#141416] p-1.5 rounded-lg border border-black/10 dark:border-white/5"
 			suppressHydrationWarning={true}
 		>
 			<div
-				className="flex items-center gap-1.5"
+				className="flex flex-wrap items-center gap-1.5"
 				suppressHydrationWarning={true}
 			>
 				<Tooltip>
@@ -212,81 +213,6 @@ export const OrdersToolbar = ({
 						</Button>
 					</TooltipTrigger>
 					<TooltipContent>Print Order</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							size="icon"
-							variant="ghost"
-							aria-label="Archive"
-							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
-							disabled={selectedCount === 0}
-							onClick={onArchive}
-						>
-							<Archive className="h-3.5 w-3.5" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Archive</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							size="icon"
-							variant="ghost"
-							aria-label="Freeze"
-							className="text-sky-600 dark:text-sky-400 hover:text-sky-600 dark:hover:text-sky-300 hover:bg-sky-500/10 h-8 w-8"
-							disabled={selectedCount === 0}
-							onClick={onFreeze}
-						>
-							<Snowflake className="h-3.5 w-3.5" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Freeze</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							size="icon"
-							variant="ghost"
-							aria-label="Booking"
-							className={cn(
-								"h-8 w-8 transition-colors",
-								selectedCount > 0
-									? "text-green-500 hover:text-green-600 dark:hover:text-green-400 hover:bg-green-500/10"
-									: "text-gray-500 dark:text-gray-600 cursor-not-allowed opacity-50",
-							)}
-							disabled={selectedCount === 0}
-							onClick={onBooking}
-						>
-							<Calendar className="h-3.5 w-3.5" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>
-						{selectedCount === 0
-							? "Select items to book"
-							: uniqueVins.size > 1
-								? `Book items for ${uniqueVins.size} customers`
-								: "Booking"}
-					</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							size="icon"
-							variant="ghost"
-							aria-label="Send to call list"
-							className="text-orange-500/80 hover:text-orange-500 h-8 w-8"
-							onClick={onCallList}
-							disabled={selectedCount === 0}
-						>
-							<Phone className="h-3.5 w-3.5" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Send to Call List</TooltipContent>
 				</Tooltip>
 
 				<Tooltip>
@@ -400,23 +326,100 @@ export const OrdersToolbar = ({
 					<TooltipContent>Update Status</TooltipContent>
 				</Tooltip>
 
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							className="bg-green-600 hover:bg-green-500 text-white border-none rounded-md h-8 w-28"
-							aria-label="Commit to main sheet"
-							onClick={onCommit}
-							disabled={selectedCount === 0}
-						>
-							<FileCheck className="h-5 w-5" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Commit to Main Sheet</TooltipContent>
-				</Tooltip>
+				<StageTransferBadge>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								size="icon"
+								variant="ghost"
+								aria-label="Archive"
+								className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
+								disabled={selectedCount === 0}
+								onClick={onArchive}
+							>
+								<Archive className="h-3.5 w-3.5" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Archive</TooltipContent>
+					</Tooltip>
+
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								size="icon"
+								variant="ghost"
+								aria-label="Freeze"
+								className="text-sky-600 dark:text-sky-400 hover:text-sky-600 dark:hover:text-sky-300 hover:bg-sky-500/10 h-8 w-8"
+								disabled={selectedCount === 0}
+								onClick={onFreeze}
+							>
+								<Snowflake className="h-3.5 w-3.5" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Freeze</TooltipContent>
+					</Tooltip>
+
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								size="icon"
+								variant="ghost"
+								aria-label="Booking"
+								className={cn(
+									"h-8 w-8 transition-colors",
+									selectedCount > 0
+										? "text-green-500 hover:text-green-600 dark:hover:text-green-400 hover:bg-green-500/10"
+										: "text-gray-500 dark:text-gray-600 cursor-not-allowed opacity-50",
+								)}
+								disabled={selectedCount === 0}
+								onClick={onBooking}
+							>
+								<Calendar className="h-3.5 w-3.5" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>
+							{selectedCount === 0
+								? "Select items to book"
+								: uniqueVins.size > 1
+									? `Book items for ${uniqueVins.size} customers`
+									: "Booking"}
+						</TooltipContent>
+					</Tooltip>
+
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								size="icon"
+								variant="ghost"
+								aria-label="Send to call list"
+								className="text-orange-500/80 hover:text-orange-500 h-8 w-8"
+								onClick={onCallList}
+								disabled={selectedCount === 0}
+							>
+								<Phone className="h-3.5 w-3.5" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Send to Call List</TooltipContent>
+					</Tooltip>
+
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								className="bg-green-600 hover:bg-green-500 text-white border-none rounded-md h-8 w-28"
+								aria-label="Commit to main sheet"
+								onClick={onCommit}
+								disabled={selectedCount === 0}
+							>
+								<FileCheck className="h-5 w-5" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Commit to Main Sheet</TooltipContent>
+					</Tooltip>
+				</StageTransferBadge>
 			</div>
 
 			<div
-				className="flex items-center gap-1.5"
+				className="flex flex-wrap items-center gap-1.5 ml-auto shrink-0"
 				suppressHydrationWarning={true}
 			>
 				<CopyForEmailButton rows={copyForEmailRows} />

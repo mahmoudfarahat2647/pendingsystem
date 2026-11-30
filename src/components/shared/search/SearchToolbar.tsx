@@ -16,6 +16,7 @@ import { CompanyLogo } from "@/components/shared/CompanyLogo";
 import { CopyForEmailButton } from "@/components/shared/CopyForEmailButton";
 import { MoveToMainButton } from "@/components/shared/MoveToMainButton";
 import { RowValueFilter } from "@/components/shared/RowValueFilter";
+import { StageTransferBadge } from "@/components/shared/StageTransferBadge";
 import {
 	SEARCH_SOURCES,
 	type SearchSource,
@@ -111,8 +112,8 @@ export const SearchToolbar = ({
 	const isStageActionDisabled = selectedCount === 0 || !isSameSource;
 
 	return (
-		<div className="flex items-center justify-between bg-gray-50 dark:bg-[#141416] p-2 px-6 border-b border-black/10 dark:border-white/5">
-			<div className="flex items-center gap-2">
+		<div className="flex flex-wrap items-center justify-between gap-2 bg-gray-50 dark:bg-[#141416] p-2 px-6 border-b border-black/10 dark:border-white/5">
+			<div className="flex flex-wrap items-center gap-2">
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<Button
@@ -129,111 +130,6 @@ export const SearchToolbar = ({
 				</Tooltip>
 
 				<div className="w-px h-6 bg-black/10 dark:bg-white/10 mx-1" />
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							className={cn(
-								"h-8 w-8 transition-colors",
-								!isStageActionDisabled
-									? "text-green-500 hover:text-green-600 dark:hover:text-green-400 hover:bg-green-500/10"
-									: "text-gray-500 dark:text-gray-600 cursor-not-allowed opacity-50",
-							)}
-							disabled={isStageActionDisabled}
-							onClick={onBooking}
-						>
-							<Calendar className="h-4 w-4" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>
-						{!isSameSource && selectedCount > 0 ? disabledReason : "Booking"}
-					</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
-							disabled={isStageActionDisabled}
-							onClick={onArchive}
-						>
-							<Archive className="h-4 w-4" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>
-						{!isSameSource && selectedCount > 0 ? disabledReason : "Archive"}
-					</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							onClick={onSendToCallList}
-							disabled={isStageActionDisabled}
-							className="text-orange-500/80 hover:text-orange-500 hover:bg-orange-500/10 h-8 w-8"
-						>
-							<Phone className="h-4 w-4" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>
-						{!isSameSource && selectedCount > 0
-							? disabledReason
-							: "Send to Call List"}
-					</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							className={cn(
-								"h-8 w-8 transition-colors",
-								!isStageActionDisabled
-									? "text-orange-500/80 hover:text-orange-500 hover:bg-orange-500/10"
-									: "text-gray-500 dark:text-gray-600 cursor-not-allowed opacity-50",
-							)}
-							disabled={isStageActionDisabled}
-							onClick={onReorder}
-						>
-							<RotateCcw className="h-4 w-4" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>
-						{!isSameSource && selectedCount > 0 ? disabledReason : "Reorder"}
-					</TooltipContent>
-				</Tooltip>
-
-				{canMoveToMain && (
-					<MoveToMainButton
-						onClick={onMoveToMain}
-						disabled={selectedCount === 0 || !isMoveToMainEligible}
-						iconClassName="h-4 w-4"
-						className={cn(
-							"transition-colors",
-							isMoveToMainEligible
-								? "hover:bg-emerald-500/10"
-								: "text-gray-500 dark:text-gray-600 cursor-not-allowed opacity-50",
-						)}
-						tooltip={
-							!isSameSource && selectedCount > 0
-								? disabledReason
-								: selectedCount > 0 && !isMoveToMainEligible
-									? t("modals.moveToMain.notEligible")
-									: undefined
-						}
-					/>
-				)}
 
 				<Tooltip>
 					<TooltipTrigger asChild>
@@ -423,9 +319,116 @@ export const SearchToolbar = ({
 					ariaLabel="Filter car model"
 					emptyText="No car models found."
 				/>
+
+				<StageTransferBadge>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								className={cn(
+									"h-8 w-8 transition-colors",
+									!isStageActionDisabled
+										? "text-green-500 hover:text-green-600 dark:hover:text-green-400 hover:bg-green-500/10"
+										: "text-gray-500 dark:text-gray-600 cursor-not-allowed opacity-50",
+								)}
+								disabled={isStageActionDisabled}
+								onClick={onBooking}
+							>
+								<Calendar className="h-4 w-4" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>
+							{!isSameSource && selectedCount > 0 ? disabledReason : "Booking"}
+						</TooltipContent>
+					</Tooltip>
+
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
+								disabled={isStageActionDisabled}
+								onClick={onArchive}
+							>
+								<Archive className="h-4 w-4" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>
+							{!isSameSource && selectedCount > 0 ? disabledReason : "Archive"}
+						</TooltipContent>
+					</Tooltip>
+
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								onClick={onSendToCallList}
+								disabled={isStageActionDisabled}
+								className="text-orange-500/80 hover:text-orange-500 hover:bg-orange-500/10 h-8 w-8"
+							>
+								<Phone className="h-4 w-4" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>
+							{!isSameSource && selectedCount > 0
+								? disabledReason
+								: "Send to Call List"}
+						</TooltipContent>
+					</Tooltip>
+
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								className={cn(
+									"h-8 w-8 transition-colors",
+									!isStageActionDisabled
+										? "text-orange-500/80 hover:text-orange-500 hover:bg-orange-500/10"
+										: "text-gray-500 dark:text-gray-600 cursor-not-allowed opacity-50",
+								)}
+								disabled={isStageActionDisabled}
+								onClick={onReorder}
+							>
+								<RotateCcw className="h-4 w-4" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>
+							{!isSameSource && selectedCount > 0 ? disabledReason : "Reorder"}
+						</TooltipContent>
+					</Tooltip>
+
+					{canMoveToMain && (
+						<MoveToMainButton
+							onClick={onMoveToMain}
+							disabled={selectedCount === 0 || !isMoveToMainEligible}
+							iconClassName="h-4 w-4"
+							className={cn(
+								"transition-colors",
+								isMoveToMainEligible
+									? "hover:bg-emerald-500/10"
+									: "text-gray-500 dark:text-gray-600 cursor-not-allowed opacity-50",
+							)}
+							tooltip={
+								!isSameSource && selectedCount > 0
+									? disabledReason
+									: selectedCount > 0 && !isMoveToMainEligible
+										? t("modals.moveToMain.notEligible")
+										: undefined
+							}
+						/>
+					)}
+				</StageTransferBadge>
 			</div>
 
-			<div className="flex items-center gap-2">
+			<div className="flex flex-wrap items-center gap-2 ml-auto shrink-0">
 				<CopyForEmailButton rows={copyForEmailRows} />
 				<Tooltip>
 					<TooltipTrigger asChild>

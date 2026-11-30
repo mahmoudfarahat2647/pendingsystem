@@ -20,6 +20,7 @@ export const en = {
 		move: "Move",
 		understood: "Understood",
 		close: "Close",
+		stageTransferActions: "Stage transfer actions",
 	},
 	sidebar: {
 		mainNavigation: "Main navigation",

@@ -20,6 +20,7 @@ export const ar: Dictionary = {
 		move: "نقل",
 		understood: "تم",
 		close: "إغلاق",
+		stageTransferActions: "إجراءات النقل بين المراحل",
 	},
 	sidebar: {
 		mainNavigation: "التنقل الرئيسي",
