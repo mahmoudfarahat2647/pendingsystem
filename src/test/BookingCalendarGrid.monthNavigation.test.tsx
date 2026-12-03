@@ -147,4 +147,28 @@ describe("BookingCalendarGrid month navigation", () => {
 		expect(schedulingFadedDay.className).toContain("opacity-20");
 		expect(schedulingFadedDay.className).toContain("pointer-events-none");
 	});
+
+	it("uses the neutral selected ring instead of ring-emerald-500 when selecting a non-matching day while searching", () => {
+		render(
+			<BookingCalendarGrid
+				currentMonth={new Date(2026, 8, 16)}
+				selectedDate={new Date(2026, 8, 10)}
+				onMonthChange={vi.fn()}
+				onDateSelect={vi.fn()}
+				bookingsByDateMap={{} as Record<string, PendingRow[]>}
+				searchQuery="ahmed"
+				searchMatchDates={new Set(["2026-09-20"])}
+				activeCustomerDateSet={new Set<string>()}
+				activityIndex={EMPTY_BOOKING_ACTIVITY_INDEX}
+			/>,
+		);
+
+		const selectedNonMatch = screen.getByLabelText(/10 September 2026/);
+		expect(selectedNonMatch).toHaveAttribute("aria-current", "date");
+		expect(selectedNonMatch.className).not.toContain("ring-emerald-500");
+		expect(selectedNonMatch.className).toContain("ring-1");
+
+		const matchingDay = screen.getByLabelText(/20 September 2026/);
+		expect(matchingDay.className).toContain("text-emerald-500");
+	});
 });

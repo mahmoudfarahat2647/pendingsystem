@@ -2,6 +2,7 @@
 
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { useMemo } from "react";
+import { Button } from "@/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
@@ -97,62 +98,71 @@ export const BookingInquiryModal = ({
 
 				<div className="flex-1 flex min-w-0 min-h-0 overflow-x-auto">
 					{/* Column 1: Search & Calendar */}
-					<div className="w-[400px] shrink-0 min-h-0 p-8 flex flex-col gap-5 bg-white dark:bg-[#1c1c1e] border-r border-black/10 dark:border-white/5 overflow-y-auto overscroll-contain pr-2 [scrollbar-gutter:stable]">
-						<BookingInquirySearchField
-							value={searchQuery}
-							onChange={setSearchQuery}
-							onClear={() => setSearchQuery("")}
-							disabled={isLoadingBookings || isUnavailable}
-						/>
-
-						{isLoadingBookings ? (
-							<div className="flex-1 flex flex-col items-center justify-center gap-3 text-gray-500">
-								<Loader2 className="h-6 w-6 animate-spin" />
-								<span className="text-xs uppercase tracking-widest">
-									Loading bookings
-								</span>
-							</div>
-						) : isUnavailable ? (
-							<div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
-								<AlertTriangle className="h-6 w-6 text-amber-500" />
-								<div className="space-y-1">
-									<div className="text-xs uppercase tracking-widest text-amber-500">
-										Incomplete data
-									</div>
-									<p className="text-xs text-gray-500 leading-relaxed">
-										{hasBookingLoadError
-											? "Booking data could not be loaded, so what is shown here may be incomplete."
-											: "Booking data has not finished loading, so what is shown here may be incomplete."}{" "}
-										Nothing is marked as archived.
-									</p>
-								</div>
-								<button
-									type="button"
-									onClick={retryBookingLoad}
-									className="rounded-lg border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 px-4 py-2 text-xs text-gray-700 dark:text-gray-300 transition-colors hover:bg-black/5 dark:hover:bg-white/10 hover:text-black dark:hover:text-white"
-								>
-									Retry
-								</button>
-							</div>
-						) : (
-							<BookingCalendarGrid
-								currentMonth={currentMonth}
-								selectedDate={selectedDate}
-								onMonthChange={setCurrentMonth}
-								onDateSelect={handleDateSelect}
-								bookingsByDateMap={bookingsByDateMap}
-								searchQuery={effectiveSearchQuery}
-								searchMatchDates={searchMatchDates}
-								activeCustomerDateSet={activeCustomerDateSet}
-								activityIndex={bookingActivityIndex}
+					<div className="w-[400px] shrink-0 min-h-0 flex flex-col bg-white dark:bg-[#1c1c1e] border-r border-black/10 dark:border-white/5">
+						<div className="shrink-0 px-8 pt-8 pb-4">
+							<BookingInquirySearchField
+								value={searchQuery}
+								onChange={setSearchQuery}
+								onClear={() => setSearchQuery("")}
+								disabled={isLoadingBookings || isUnavailable}
 							/>
-						)}
+						</div>
+
+						<div className="flex-1 min-h-0 flex flex-col overflow-y-auto overscroll-contain pl-8 pr-6 pb-8 [scrollbar-gutter:stable]">
+							{isLoadingBookings ? (
+								<div className="flex-1 flex flex-col items-center justify-center gap-3 text-muted-foreground">
+									<Loader2 className="size-6 animate-spin" aria-hidden="true" />
+									<span className="text-xs uppercase tracking-widest">
+										Loading bookings
+									</span>
+								</div>
+							) : isUnavailable ? (
+								<div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
+									<AlertTriangle
+										className="size-6 text-amber-500"
+										aria-hidden="true"
+									/>
+									<div className="space-y-1">
+										<div className="text-xs uppercase tracking-widest text-amber-500">
+											Incomplete data
+										</div>
+										<p className="text-xs text-muted-foreground leading-relaxed">
+											{hasBookingLoadError
+												? "Booking data could not be loaded, so what is shown here may be incomplete."
+												: "Booking data has not finished loading, so what is shown here may be incomplete."}{" "}
+											Nothing is marked as archived.
+										</p>
+									</div>
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										onClick={retryBookingLoad}
+										className="rounded-lg border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 px-4 text-xs text-foreground hover:bg-black/10 dark:hover:bg-white/10"
+									>
+										Retry
+									</Button>
+								</div>
+							) : (
+								<BookingCalendarGrid
+									currentMonth={currentMonth}
+									selectedDate={selectedDate}
+									onMonthChange={setCurrentMonth}
+									onDateSelect={handleDateSelect}
+									bookingsByDateMap={bookingsByDateMap}
+									searchQuery={effectiveSearchQuery}
+									searchMatchDates={searchMatchDates}
+									activeCustomerDateSet={activeCustomerDateSet}
+									activityIndex={bookingActivityIndex}
+								/>
+							)}
+						</div>
 					</div>
 
 					{/* Column 2: Search Results or Customers booked on the selected day */}
 					<div className="w-[280px] min-w-[220px] min-h-0 bg-white dark:bg-[#1c1c1e] border-r border-black/10 dark:border-white/5 flex flex-col">
 						{isLoadingBookings || isUnavailable ? (
-							<div className="flex-1 p-6 text-xs text-gray-300 dark:text-gray-700 italic">
+							<div className="flex-1 p-6 text-xs text-muted-foreground italic">
 								{isLoadingBookings ? "Loading…" : "Unavailable"}
 							</div>
 						) : effectiveSearchQuery ? (
@@ -184,7 +194,7 @@ export const BookingInquiryModal = ({
 							onClose={() => onOpenChange(false)}
 						/>
 
-						<div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar">
+						<div className="flex-1 min-h-0 flex flex-col overflow-y-auto overscroll-contain custom-scrollbar">
 							<BookingSidebarDetails
 								activeBookingRep={activeBookingRep}
 								selectedRows={[]}
