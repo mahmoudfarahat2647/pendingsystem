@@ -935,5 +935,285 @@ describe("Booking Inquiry (integration)", () => {
 			await user.click(recoveredResult);
 			expect(screen.getByText("Recovered gasket")).toBeInTheDocument();
 		});
+
+		it("keeps the selected visit visible across a data refresh that changes its representative line ID", async () => {
+			const user = userEvent.setup({
+				advanceTimers: vi.advanceTimersByTime,
+			});
+			queryMocks.rowsByStage = {
+				booking: [
+					row({
+						id: "other-first-2023",
+						vin: "VINOTHER",
+						bookingDate: "2023-11-16",
+						customerName: "First Day Customer",
+						description: "Other customer part",
+					}),
+					row({
+						id: "target-active",
+						vin: "VINTARGET",
+						bookingDate: "2023-11-16",
+						customerName: "Target Refresh Customer",
+						description: "Active line part",
+					}),
+				],
+				archive: [
+					row({
+						id: "target-archived",
+						vin: "VINTARGET",
+						bookingDate: "2023-11-16",
+						customerName: "Target Refresh Customer",
+						description: "Remaining archived part",
+					}),
+				],
+			};
+
+			const { rerender } = renderInquiry();
+
+			const searchInput = screen.getByRole("searchbox", {
+				name: /search bookings by customer name or vin/i,
+			});
+			await user.type(searchInput, "Target Refresh");
+			await user.click(
+				screen.getByRole("button", { name: /Target Refresh Customer/i }),
+			);
+
+			expect(
+				screen.getByRole("heading", { name: "Target Refresh Customer" }),
+			).toBeInTheDocument();
+			expect(screen.getByText("Active line part")).toBeInTheDocument();
+			expect(screen.getByText("Remaining archived part")).toBeInTheDocument();
+
+			// Refresh removes the active line while the archived line for the same visit stays.
+			queryMocks.rowsByStage = {
+				...queryMocks.rowsByStage,
+				booking: [queryMocks.rowsByStage.booking[0]],
+			};
+			rerender(<BookingInquiryModal open={true} onOpenChange={vi.fn()} />);
+
+			expect(
+				screen.getByRole("heading", { name: "Target Refresh Customer" }),
+			).toBeInTheDocument();
+			expect(screen.getByText("Remaining archived part")).toBeInTheDocument();
+			expect(screen.queryByText("Other customer part")).not.toBeInTheDocument();
+		});
+
+		it("shows all saved parts when opening a multi-part booking or archive result", async () => {
+			const user = userEvent.setup({
+				advanceTimers: vi.advanceTimersByTime,
+			});
+			queryMocks.rowsByStage = {
+				booking: [
+					row({
+						id: "multi-b",
+						vin: "VINMULTIBOOK",
+						bookingDate: "2026-09-16",
+						customerName: "Multi Booking Customer",
+						partNumber: "PN-B1",
+						description: "Booking Part One",
+						parts: [
+							{
+								id: "pb1",
+								partNumber: "PN-B1",
+								description: "Booking Part One",
+								quantity: 1,
+							},
+							{
+								id: "pb2",
+								partNumber: "PN-B2",
+								description: "Booking Part Two",
+								quantity: 2,
+							},
+						],
+					}),
+				],
+				archive: [
+					row({
+						id: "multi-a",
+						vin: "VINMULTIARCH",
+						bookingDate: "2024-04-10",
+						customerName: "Multi Archive Customer",
+						partNumber: "PN-A1",
+						description: "Archive Part One",
+						parts: [
+							{
+								id: "pa1",
+								partNumber: "PN-A1",
+								description: "Archive Part One",
+								quantity: 1,
+							},
+							{
+								id: "pa2",
+								partNumber: "PN-A2",
+								description: "Archive Part Two",
+								quantity: 1,
+							},
+						],
+					}),
+				],
+			};
+
+			renderInquiry();
+
+			// Auto-selected booking shows both parts
+			expect(screen.getByText("Booking Part One")).toBeInTheDocument();
+			expect(screen.getByText("Booking Part Two")).toBeInTheDocument();
+
+			// Selecting multi-part archive search result shows all saved parts
+			const searchInput = screen.getByRole("searchbox", {
+				name: /search bookings by customer name or vin/i,
+			});
+			await user.type(searchInput, "Multi Archive");
+			await user.click(
+				screen.getByRole("button", { name: /Multi Archive Customer/i }),
+			);
+
+			expect(screen.getByText("Archive Part One")).toBeInTheDocument();
+			expect(screen.getByText("Archive Part Two")).toBeInTheDocument();
+		});
+
+		it("scrolls the details panel into view on narrow screens only on explicit selection, not on open", async () => {
+			const user = userEvent.setup({
+				advanceTimers: vi.advanceTimersByTime,
+			});
+			const scrollIntoViewMock = vi.fn();
+			const originalScrollIntoView = Element.prototype.scrollIntoView;
+			Element.prototype.scrollIntoView = scrollIntoViewMock;
+
+			const originalRaf = window.requestAnimationFrame;
+			window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+				cb(0);
+				return 0;
+			}) as typeof window.requestAnimationFrame;
+
+			Object.defineProperty(window, "matchMedia", {
+				writable: true,
+				configurable: true,
+				value: vi.fn().mockImplementation((query: string) => ({
+					matches: query === "(max-width: 1023px)",
+					media: query,
+					onchange: null,
+					addListener: vi.fn(),
+					removeListener: vi.fn(),
+					addEventListener: vi.fn(),
+					removeEventListener: vi.fn(),
+					dispatchEvent: vi.fn(),
+				})),
+			});
+
+			try {
+				queryMocks.rowsByStage = {
+					booking: [
+						row({
+							id: "today-1",
+							vin: "VINTODAY",
+							bookingDate: "2026-09-16",
+							customerName: "Today Auto Selected",
+						}),
+					],
+					archive: [
+						row({
+							id: "arch-scroll",
+							vin: "VINSCROLL",
+							bookingDate: "2024-02-14",
+							customerName: "Narrow Screen Match",
+						}),
+					],
+				};
+
+				renderInquiry();
+
+				// Opening the modal + auto-selecting today's customer must NOT auto-scroll
+				expect(scrollIntoViewMock).not.toHaveBeenCalled();
+
+				const searchInput = screen.getByRole("searchbox", {
+					name: /search bookings by customer name or vin/i,
+				});
+				await user.type(searchInput, "Narrow Screen");
+				await user.click(
+					screen.getByRole("button", { name: /Narrow Screen Match/i }),
+				);
+
+				expect(scrollIntoViewMock).toHaveBeenCalledTimes(1);
+				expect(scrollIntoViewMock).toHaveBeenCalledWith({
+					behavior: "smooth",
+					block: "start",
+				});
+				const scrolledElement = scrollIntoViewMock.mock.instances[0];
+				expect(scrolledElement).toBeInstanceOf(HTMLElement);
+				expect(
+					within(scrolledElement as HTMLElement).getByRole("heading", {
+						name: "Narrow Screen Match",
+					}),
+				).toBeInTheDocument();
+			} finally {
+				Element.prototype.scrollIntoView = originalScrollIntoView;
+				window.requestAnimationFrame = originalRaf;
+			}
+		});
+
+		it("preserves Archived and Deleted badges in Customers list after clearing search, including blank-VIN mixed days", async () => {
+			const user = userEvent.setup({
+				advanceTimers: vi.advanceTimersByTime,
+			});
+			queryMocks.rowsByStage = {
+				booking: [
+					row({
+						id: "blank-active",
+						vin: "",
+						bookingDate: "2024-07-20",
+						customerName: "Blank VIN Active",
+					}),
+				],
+				archive: [
+					row({
+						id: "blank-archived",
+						vin: "",
+						bookingDate: "2024-07-20",
+						customerName: "Blank VIN Archived",
+					}),
+				],
+				deleted: [
+					deletedRow({
+						id: "blank-deleted:0",
+						originalRecordId: "blank-deleted",
+						vin: "",
+						bookingDate: "2024-07-20",
+						customerName: "Blank VIN Deleted",
+					}),
+				],
+			};
+
+			renderInquiry();
+
+			const searchInput = screen.getByRole("searchbox", {
+				name: /search bookings by customer name or vin/i,
+			});
+			await user.type(searchInput, "Blank VIN Archived");
+			await user.click(
+				screen.getByRole("button", { name: /Blank VIN Archived/i }),
+			);
+
+			// Clear search to return to the Customers list for 2024-07-20
+			await user.clear(searchInput);
+			expect(
+				screen.getByRole("heading", { name: /customers/i }),
+			).toBeInTheDocument();
+
+			const activeButton = screen.getByRole("button", {
+				name: /Blank VIN Active/i,
+			});
+			const archivedButton = screen.getByRole("button", {
+				name: /Blank VIN Archived/i,
+			});
+			const deletedButton = screen.getByRole("button", {
+				name: /Blank VIN Deleted/i,
+			});
+
+			expect(within(activeButton).queryByText("Archived")).toBeNull();
+			expect(within(activeButton).queryByText("Deleted")).toBeNull();
+			expect(within(archivedButton).getByText("Archived")).toBeInTheDocument();
+			expect(within(deletedButton).getByText("Deleted")).toBeInTheDocument();
+		});
 	});
 });

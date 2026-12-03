@@ -47,6 +47,7 @@ export const BookingInquiryModal = ({
 		selectedBookingId,
 		setSelectedBookingId,
 		selectedVisitKey,
+		inquiryVisitStatusByLineId,
 		searchResults,
 		searchMatchDates,
 		bookingsByDateMap,
@@ -86,6 +87,41 @@ export const BookingInquiryModal = ({
 		[activeCustomerHistoryDates],
 	);
 	const searchInputRef = useRef<HTMLInputElement | null>(null);
+	const detailsRef = useRef<HTMLDivElement | null>(null);
+
+	const scrollDetailsIntoViewOnNarrow = () => {
+		if (
+			typeof window === "undefined" ||
+			typeof window.matchMedia !== "function" ||
+			!window.matchMedia("(max-width: 1023px)").matches
+		) {
+			return;
+		}
+		const reducedMotion = window.matchMedia(
+			"(prefers-reduced-motion: reduce)",
+		).matches;
+		const behavior: ScrollBehavior = reducedMotion ? "auto" : "smooth";
+		const scrollToDetails = () => {
+			detailsRef.current?.scrollIntoView?.({ behavior, block: "start" });
+		};
+		if (typeof window.requestAnimationFrame === "function") {
+			window.requestAnimationFrame(scrollToDetails);
+		} else {
+			scrollToDetails();
+		}
+	};
+
+	const handleSelectSearchResultAndReveal = (visitKey: string) => {
+		handleSelectSearchResult(visitKey);
+		scrollDetailsIntoViewOnNarrow();
+	};
+
+	const handleSelectCustomer = (id: string | null) => {
+		setSelectedBookingId(id);
+		if (id !== null) {
+			scrollDetailsIntoViewOnNarrow();
+		}
+	};
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -181,21 +217,25 @@ export const BookingInquiryModal = ({
 							<BookingInquirySearchResults
 								results={searchResults}
 								selectedVisitKey={selectedVisitKey}
-								onSelectResult={handleSelectSearchResult}
+								onSelectResult={handleSelectSearchResultAndReveal}
 							/>
 						) : (
 							<BookingSidebarCustomerList
 								searchQuery=""
 								sidebarGroupedBookings={sidebarGroupedBookings}
 								selectedBookingId={selectedBookingId}
-								setSelectedBookingId={setSelectedBookingId}
+								setSelectedBookingId={handleSelectCustomer}
 								activityIndex={bookingActivityIndex}
+								visitStatusByLineId={inquiryVisitStatusByLineId}
 							/>
 						)}
 					</div>
 
 					{/* Column 3: Details of the selected customer */}
-					<div className="w-full lg:w-[320px] shrink-0 min-h-0 bg-white dark:bg-[#1c1c1e] flex flex-col">
+					<div
+						ref={detailsRef}
+						className="w-full lg:w-[320px] shrink-0 min-h-0 bg-white dark:bg-[#1c1c1e] flex flex-col"
+					>
 						<BookingSidebarHeader
 							selectedRows={[]}
 							preBookingStatus=""

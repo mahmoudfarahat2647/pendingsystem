@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import {
 	type BookingActivityIndex,
+	type BookingVisitStatus,
 	isBookedVehicleArchived,
 } from "@/domain/booking/bookingInquiry";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,11 @@ interface BookingSidebarCustomerListProps {
 	 * no tag renders and output is unchanged.
 	 */
 	activityIndex?: BookingActivityIndex;
+	/**
+	 * Per-visit status map keyed by line ID (from `useBookingCalendar` in Inquiry mode).
+	 * Preserves exact Archived / Deleted badges including blank-VIN visits.
+	 */
+	visitStatusByLineId?: ReadonlyMap<string, BookingVisitStatus>;
 }
 
 export const BookingSidebarCustomerList = ({
@@ -28,7 +34,11 @@ export const BookingSidebarCustomerList = ({
 	selectedBookingId,
 	setSelectedBookingId,
 	activityIndex,
+	visitStatusByLineId,
 }: BookingSidebarCustomerListProps) => {
+	const isInquiryMode =
+		activityIndex !== undefined || visitStatusByLineId !== undefined;
+
 	return (
 		<div className="flex-1 p-6 overflow-y-auto custom-scrollbar">
 			<h4 className="text-[10px] font-bold text-gray-500 dark:text-gray-600 uppercase tracking-widest mb-4 sticky top-0 bg-white dark:bg-[#1c1c1e] py-2 z-10">
@@ -41,9 +51,13 @@ export const BookingSidebarCustomerList = ({
 					</p>
 				) : (
 					sidebarGroupedBookings.map((booking) => {
-						const isArchived =
-							activityIndex !== undefined &&
-							isBookedVehicleArchived(activityIndex, booking);
+						const visitStatus = visitStatusByLineId?.get(booking.id);
+						const isArchived = visitStatus
+							? visitStatus === "Archived"
+							: visitStatusByLineId === undefined &&
+								activityIndex !== undefined &&
+								isBookedVehicleArchived(activityIndex, booking);
+						const isDeleted = visitStatus === "Deleted";
 
 						return (
 							<button
@@ -59,31 +73,56 @@ export const BookingSidebarCustomerList = ({
 							>
 								<span className="text-sm font-medium truncate">
 									{/* Names are predominantly Arabic; isolate them so the adjacent
-								    Archived tag cannot reorder the line. Only applied in inquiry
+								    status tag cannot reorder the line. Only applied in inquiry
 								    mode, leaving the booking flow's markup untouched. */}
-									{activityIndex !== undefined ? (
+									{isInquiryMode ? (
 										<bdi>{booking.customerName}</bdi>
 									) : (
 										booking.customerName
 									)}
 								</span>
-								{isArchived && (
-									<span className="ml-2 shrink-0 rounded border border-dashed border-gray-300 dark:border-gray-600 px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-gray-500">
-										Archived
-									</span>
-								)}
-								{searchQuery && booking.bookingDate && (
-									<span className="text-[9px] font-mono text-gray-500 dark:text-gray-600">
-										{safeFormatDate(booking.bookingDate, "MMM d")}
-									</span>
-								)}
-								{!searchQuery && (
-									<ChevronRight
-										className={cn(
-											"h-3 w-3 opacity-0 group-hover:opacity-100",
-											selectedBookingId === booking.id && "opacity-100",
+								{isInquiryMode ? (
+									<span className="ml-2 flex items-center gap-2 shrink-0">
+										{isArchived && (
+											<span className="shrink-0 rounded border border-dashed border-gray-300 dark:border-gray-600 px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-gray-500">
+												Archived
+											</span>
 										)}
-									/>
+										{isDeleted && (
+											<span className="shrink-0 rounded border border-red-500/25 bg-red-500/10 px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-red-700 dark:text-red-300">
+												Deleted
+											</span>
+										)}
+										{searchQuery && booking.bookingDate && (
+											<span className="text-[9px] font-mono text-gray-500 dark:text-gray-600">
+												{safeFormatDate(booking.bookingDate, "MMM d")}
+											</span>
+										)}
+										{!searchQuery && (
+											<ChevronRight
+												className={cn(
+													"h-3 w-3 shrink-0 opacity-0 group-hover:opacity-100",
+													selectedBookingId === booking.id && "opacity-100",
+												)}
+											/>
+										)}
+									</span>
+								) : (
+									<>
+										{searchQuery && booking.bookingDate && (
+											<span className="text-[9px] font-mono text-gray-500 dark:text-gray-600">
+												{safeFormatDate(booking.bookingDate, "MMM d")}
+											</span>
+										)}
+										{!searchQuery && (
+											<ChevronRight
+												className={cn(
+													"h-3 w-3 opacity-0 group-hover:opacity-100",
+													selectedBookingId === booking.id && "opacity-100",
+												)}
+											/>
+										)}
+									</>
 								)}
 							</button>
 						);

@@ -415,4 +415,343 @@ describe("useBookingCalendar Inquiry Search (Task 1)", () => {
 		expect(result.current.isBookingDataComplete).toBe(true);
 		expect(result.current.searchResults).toHaveLength(2);
 	});
+
+	it("keeps the selected visit across data refreshes when its representative line ID changes", () => {
+		hookMocks.bookingRows = [
+			makePendingRow({
+				id: "other-first",
+				customerName: "Other First Customer",
+				vin: "VINOTHER",
+				bookingDate: "2023-11-16",
+				description: "Other customer part",
+			}),
+			makePendingRow({
+				id: "visit-active-line",
+				customerName: "Target Customer",
+				vin: "VINTARGET",
+				bookingDate: "2023-11-16",
+				description: "Active line part",
+			}),
+		];
+		hookMocks.archiveRows = [
+			makePendingRow({
+				id: "visit-archive-line",
+				customerName: "Target Customer",
+				vin: "VINTARGET",
+				bookingDate: "2023-11-16",
+				description: "Archived line part",
+			}),
+		];
+
+		const { result, rerender } = renderHook(() =>
+			useBookingCalendar({
+				open: true,
+				initialSearchTerm: "",
+				suppressHistoryJump: true,
+				includeDeletedHistory: true,
+			}),
+		);
+
+		act(() => {
+			result.current.setSearchQuery("Target Customer");
+		});
+		const targetMatch = result.current.searchResults.find(
+			(item) => item.vin === "VINTARGET",
+		);
+		expect(targetMatch).toBeDefined();
+		expect(targetMatch?.representativeLineId).toBe("visit-active-line");
+		expect(targetMatch?.status).toBe("Active");
+
+		act(() => {
+			if (!targetMatch) throw new Error("Expected targetMatch");
+			result.current.handleSelectSearchResult(targetMatch.visitKey);
+		});
+
+		expect(result.current.selectedVisitKey).toBe(targetMatch?.visitKey);
+		expect(result.current.selectedBookingId).toBe("visit-active-line");
+		expect(
+			result.current.activeCustomerBookings.map((b) => b.description),
+		).toEqual(["Active line part", "Archived line part"]);
+		expect(
+			result.current.inquiryVisitStatusByLineId.get("visit-active-line"),
+		).toBe("Active");
+
+		// Simulate query refresh: the active booking line is removed/archived while
+		// the remaining archived line for the same visit stays on 2023-11-16, and
+		// another customer ("other-first") is first in that day's sidebar list.
+		hookMocks.bookingRows = [hookMocks.bookingRows[0]];
+		rerender();
+
+		expect(result.current.selectedVisitKey).toBe(targetMatch?.visitKey);
+		expect(result.current.selectedBookingId).toBe("visit-archive-line");
+		expect(result.current.activeCustomerBookings.map((b) => b.id)).toEqual([
+			"visit-archive-line",
+		]);
+		expect(
+			result.current.activeCustomerBookings.map((b) => b.description),
+		).toEqual(["Archived line part"]);
+		expect(
+			result.current.inquiryVisitStatusByLineId.get("visit-archive-line"),
+		).toBe("Archived");
+	});
+
+	it("expands all saved parts for multi-part booking, archive, and unexpanded deleted rows without double-expanding", () => {
+		hookMocks.bookingRows = [
+			makePendingRow({
+				id: "multi-booking",
+				customerName: "Multi Booking Customer",
+				vin: "VINMULTIB",
+				bookingDate: "2026-09-16",
+				partNumber: "PN-B1",
+				description: "Booking Part 1",
+				parts: [
+					{
+						id: "p1",
+						partNumber: "PN-B1",
+						description: "Booking Part 1",
+						quantity: 1,
+					},
+					{
+						id: "p2",
+						partNumber: "PN-B2",
+						description: "Booking Part 2",
+						quantity: 2,
+					},
+				],
+			}),
+		];
+		hookMocks.archiveRows = [
+			makePendingRow({
+				id: "multi-archive",
+				customerName: "Multi Archive Customer",
+				vin: "VINMULTIA",
+				bookingDate: "2024-05-10",
+				partNumber: "PN-A1",
+				description: "Archive Part 1",
+				parts: [
+					{
+						id: "pa1",
+						partNumber: "PN-A1",
+						description: "Archive Part 1",
+						quantity: 1,
+					},
+					{
+						id: "pa2",
+						partNumber: "PN-A2",
+						description: "Archive Part 2",
+						quantity: 1,
+					},
+					{
+						id: "pa3",
+						partNumber: "PN-A3",
+						description: "Archive Part 3",
+						quantity: 1,
+					},
+				],
+			}),
+		];
+		hookMocks.deletedRows = [
+			// Unexpanded deleted row with 2 parts
+			makeDeletedRow({
+				id: "del-unexpanded",
+				originalRecordId: "del-unexpanded",
+				customerName: "Unexpanded Deleted",
+				vin: "VINUNEXP",
+				bookingDate: "2023-02-01",
+				partNumber: "PN-D1",
+				description: "Deleted Part 1",
+				parts: [
+					{
+						id: "pd1",
+						partNumber: "PN-D1",
+						description: "Deleted Part 1",
+						quantity: 1,
+					},
+					{
+						id: "pd2",
+						partNumber: "PN-D2",
+						description: "Deleted Part 2",
+						quantity: 1,
+					},
+				],
+			}),
+			// Already-expanded deleted rows (shape returned by useDeletedBookingHistoryQuery)
+			makeDeletedRow({
+				id: "del-expanded:0",
+				originalRecordId: "del-expanded",
+				customerName: "Already Expanded Deleted",
+				vin: "VINEXP",
+				bookingDate: "2023-03-01",
+				partNumber: "PN-E1",
+				description: "Expanded Part 1",
+				parts: [
+					{
+						id: "pe1",
+						partNumber: "PN-E1",
+						description: "Expanded Part 1",
+						quantity: 1,
+					},
+					{
+						id: "pe2",
+						partNumber: "PN-E2",
+						description: "Expanded Part 2",
+						quantity: 1,
+					},
+				],
+			}),
+			makeDeletedRow({
+				id: "del-expanded:1",
+				originalRecordId: "del-expanded",
+				customerName: "Already Expanded Deleted",
+				vin: "VINEXP",
+				bookingDate: "2023-03-01",
+				partNumber: "PN-E2",
+				description: "Expanded Part 2",
+				parts: [
+					{
+						id: "pe1",
+						partNumber: "PN-E1",
+						description: "Expanded Part 1",
+						quantity: 1,
+					},
+					{
+						id: "pe2",
+						partNumber: "PN-E2",
+						description: "Expanded Part 2",
+						quantity: 1,
+					},
+				],
+			}),
+		];
+
+		const { result } = renderHook(() =>
+			useBookingCalendar({
+				open: true,
+				initialSearchTerm: "",
+				suppressHistoryJump: true,
+				includeDeletedHistory: true,
+			}),
+		);
+
+		// Auto-selected today's multi-part booking
+		expect(result.current.selectedBookingId).toBe("multi-booking");
+		expect(
+			result.current.activeCustomerBookings.map((b) => ({
+				partNumber: b.partNumber,
+				description: b.description,
+			})),
+		).toEqual([
+			{ partNumber: "PN-B1", description: "Booking Part 1" },
+			{ partNumber: "PN-B2", description: "Booking Part 2" },
+		]);
+
+		// Multi-part archive result
+		act(() => {
+			result.current.setSearchQuery("Multi Archive");
+		});
+		const archiveMatch = result.current.searchResults[0];
+		expect(archiveMatch).toBeDefined();
+		act(() => {
+			result.current.handleSelectSearchResult(archiveMatch.visitKey);
+		});
+		expect(result.current.selectedBookingId).toBe("multi-archive");
+		expect(
+			result.current.activeCustomerBookings.map((b) => b.description),
+		).toEqual(["Archive Part 1", "Archive Part 2", "Archive Part 3"]);
+
+		// Unexpanded deleted row with 2 parts
+		act(() => {
+			result.current.setSearchQuery("Unexpanded Deleted");
+		});
+		const unexpandedMatch = result.current.searchResults[0];
+		act(() => {
+			result.current.handleSelectSearchResult(unexpandedMatch.visitKey);
+		});
+		expect(
+			result.current.activeCustomerBookings.map((b) => b.description),
+		).toEqual(["Deleted Part 1", "Deleted Part 2"]);
+
+		// Already-expanded deleted rows are NOT double-expanded
+		act(() => {
+			result.current.setSearchQuery("Already Expanded");
+		});
+		const expandedMatch = result.current.searchResults[0];
+		act(() => {
+			result.current.handleSelectSearchResult(expandedMatch.visitKey);
+		});
+		expect(
+			result.current.activeCustomerBookings.map((b) => b.description),
+		).toEqual(["Expanded Part 1", "Expanded Part 2"]);
+	});
+
+	it("prevents cross-source ID collisions across booking, archive, and deleted rows", () => {
+		hookMocks.bookingRows = [
+			makePendingRow({
+				id: "shared-id",
+				customerName: "Booking Shared",
+				vin: "VINBOOKING",
+				bookingDate: "2026-09-16",
+				description: "Booking shared part",
+			}),
+		];
+		hookMocks.archiveRows = [
+			makePendingRow({
+				id: "shared-id",
+				customerName: "Archive Shared",
+				vin: "VINARCHIVE",
+				bookingDate: "2024-06-01",
+				description: "Archive shared part",
+			}),
+		];
+		hookMocks.deletedRows = [
+			makeDeletedRow({
+				id: "shared-id",
+				originalRecordId: "shared-id",
+				customerName: "Deleted Shared",
+				vin: "VINDELETED",
+				bookingDate: "2023-04-01",
+				description: "Deleted shared part",
+			}),
+		];
+
+		const { result } = renderHook(() =>
+			useBookingCalendar({
+				open: true,
+				initialSearchTerm: "",
+				suppressHistoryJump: true,
+				includeDeletedHistory: true,
+			}),
+		);
+
+		expect(result.current.selectedBookingId).toBe("shared-id");
+		expect(
+			result.current.activeCustomerBookings.map((b) => b.description),
+		).toEqual(["Booking shared part"]);
+
+		act(() => {
+			result.current.setSearchQuery("Archive Shared");
+		});
+		expect(result.current.searchResults).toHaveLength(1);
+		act(() => {
+			result.current.handleSelectSearchResult(
+				result.current.searchResults[0].visitKey,
+			);
+		});
+		expect(
+			result.current.activeCustomerBookings.map((b) => b.description),
+		).toEqual(["Archive shared part"]);
+
+		act(() => {
+			result.current.setSearchQuery("Deleted Shared");
+		});
+		expect(result.current.searchResults).toHaveLength(1);
+		act(() => {
+			result.current.handleSelectSearchResult(
+				result.current.searchResults[0].visitKey,
+			);
+		});
+		expect(
+			result.current.activeCustomerBookings.map((b) => b.description),
+		).toEqual(["Deleted shared part"]);
+	});
 });

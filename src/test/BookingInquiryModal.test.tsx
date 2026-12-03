@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingInquiryModal } from "@/components/shared/BookingInquiryModal";
 import {
 	type BookingVisitSearchResult,
+	type BookingVisitStatus,
 	EMPTY_BOOKING_ACTIVITY_INDEX,
 } from "@/domain/booking/bookingInquiry";
 import type { PendingRow } from "@/types";
@@ -24,6 +25,7 @@ const inquiryMocks = vi.hoisted(() => ({
 		selectedBookingId: null as string | null,
 		setSelectedBookingId: vi.fn(),
 		selectedVisitKey: null as string | null,
+		inquiryVisitStatusByLineId: new Map<string, BookingVisitStatus>(),
 		searchResults: [] as BookingVisitSearchResult[],
 		searchMatchDates: new Set<string>(),
 		bookingsByDateMap: {} as Record<string, PendingRow[]>,
@@ -91,6 +93,7 @@ describe("BookingInquiryModal", () => {
 			searchQuery: "",
 			effectiveSearchQuery: "",
 			selectedVisitKey: null,
+			inquiryVisitStatusByLineId: new Map<string, BookingVisitStatus>(),
 			searchResults: [],
 			sidebarGroupedBookings: [],
 			activeBookingRep: undefined,
