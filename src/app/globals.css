@@ -27,6 +27,12 @@
 		/* White theme focus accent; .dark redefines it with the original value */
 		--champagne: 42 45% 40%;
 		--related-vin-accent: 239 84% 55%;
+		/* BorderBeam search pill tokens (dark pill surface in both themes) */
+		--border-beam-surface: #1d1d1d;
+		--border-beam-border: rgba(44, 47, 54, 0.52);
+		--border-beam-sheen: rgba(255, 255, 255, 0.02);
+		--border-beam-foreground: #fafafa;
+		--border-beam-muted-foreground: #9ca3af;
 	}
 
 	.dark {
@@ -54,6 +60,12 @@
 		--ring: 48 100% 50%;
 		--champagne: 42 41.3% 52.5%;
 		--related-vin-accent: 234 89% 74%;
+		/* BorderBeam search pill tokens (dark pill surface in both themes) */
+		--border-beam-surface: #1d1d1d;
+		--border-beam-border: rgba(44, 47, 54, 0.52);
+		--border-beam-sheen: rgba(255, 255, 255, 0.02);
+		--border-beam-foreground: #fafafa;
+		--border-beam-muted-foreground: #9ca3af;
 	}
 }
 
@@ -351,4 +363,37 @@
 		var(--font-arabic), "Inter", ui-sans-serif, system-ui, sans-serif;
 	/* Letter-spacing (tracking-*) breaks Arabic cursive joining. */
 	letter-spacing: normal;
+}
+
+/* BorderBeam search primitive: single custom clear button and reduced-motion fallback */
+.border-beam-search-input::-webkit-search-decoration,
+.border-beam-search-input::-webkit-search-cancel-button,
+.border-beam-search-input::-webkit-search-results-button,
+.border-beam-search-input::-webkit-search-results-decoration {
+	-webkit-appearance: none;
+	appearance: none;
+	display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.border-beam-search-beam[data-beam],
+	.border-beam-search-beam[data-beam][data-active],
+	.border-beam-search-beam[data-beam][data-fading],
+	.border-beam-search-beam[data-beam][data-active]::before,
+	.border-beam-search-beam[data-beam][data-fading]::before,
+	.border-beam-search-beam[data-beam][data-active]::after,
+	.border-beam-search-beam[data-beam][data-fading]::after,
+	.border-beam-search-beam[data-beam][data-active] [data-beam-bloom],
+	.border-beam-search-beam[data-beam][data-fading] [data-beam-bloom] {
+		animation: none;
+	}
+
+	.border-beam-search-beam[data-beam][data-active]::before,
+	.border-beam-search-beam[data-beam][data-fading]::before,
+	.border-beam-search-beam[data-beam][data-active]::after,
+	.border-beam-search-beam[data-beam][data-fading]::after,
+	.border-beam-search-beam[data-beam][data-active] [data-beam-bloom],
+	.border-beam-search-beam[data-beam][data-fading] [data-beam-bloom] {
+		opacity: 0;
+	}
 }
