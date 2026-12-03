@@ -105,4 +105,46 @@ describe("BookingCalendarGrid month navigation", () => {
 		expect(first.getMonth()).toBe(1);
 		expect(second.getMonth()).toBe(1);
 	});
+
+	it("keeps faded non-matching days clickable in Inquiry mode while blocking pointer events in Scheduling mode", () => {
+		const onInquiryDateSelect = vi.fn();
+		const { unmount } = render(
+			<BookingCalendarGrid
+				currentMonth={new Date(2026, 8, 16)}
+				selectedDate={new Date(2026, 8, 16)}
+				onMonthChange={vi.fn()}
+				onDateSelect={onInquiryDateSelect}
+				bookingsByDateMap={{} as Record<string, PendingRow[]>}
+				searchQuery="ahmed"
+				searchMatchDates={new Set(["2026-09-20"])}
+				activeCustomerDateSet={new Set<string>()}
+				activityIndex={EMPTY_BOOKING_ACTIVITY_INDEX}
+			/>,
+		);
+
+		const inquiryFadedDay = screen.getByLabelText(/10 September 2026/);
+		expect(inquiryFadedDay.className).toContain("opacity-20");
+		expect(inquiryFadedDay.className).not.toContain("pointer-events-none");
+		fireEvent.click(inquiryFadedDay);
+		expect(onInquiryDateSelect).toHaveBeenCalledTimes(1);
+
+		unmount();
+
+		render(
+			<BookingCalendarGrid
+				currentMonth={new Date(2026, 8, 16)}
+				selectedDate={new Date(2026, 8, 16)}
+				onMonthChange={vi.fn()}
+				onDateSelect={vi.fn()}
+				bookingsByDateMap={{} as Record<string, PendingRow[]>}
+				searchQuery="ahmed"
+				searchMatchDates={new Set(["2026-09-20"])}
+				activeCustomerDateSet={new Set<string>()}
+			/>,
+		);
+
+		const schedulingFadedDay = screen.getByRole("button", { name: "10" });
+		expect(schedulingFadedDay.className).toContain("opacity-20");
+		expect(schedulingFadedDay.className).toContain("pointer-events-none");
+	});
 });

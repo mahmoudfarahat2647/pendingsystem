@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, Loader2 } from "lucide-react";
+import { useMemo } from "react";
 import {
 	Dialog,
 	DialogContent,
@@ -8,6 +9,8 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { BookingCalendarGrid } from "../booking/BookingCalendarGrid";
+import { BookingInquirySearchField } from "../booking/BookingInquirySearchField";
+import { BookingInquirySearchResults } from "../booking/BookingInquirySearchResults";
 import { BookingSidebarCustomerList } from "../booking/BookingSidebarCustomerList";
 import { BookingSidebarDetails } from "../booking/BookingSidebarDetails";
 import { BookingSidebarHeader } from "../booking/BookingSidebarHeader";
@@ -38,8 +41,12 @@ export const BookingInquiryModal = ({
 		setCurrentMonth,
 		selectedDate,
 		searchQuery,
+		setSearchQuery,
+		effectiveSearchQuery,
 		selectedBookingId,
 		setSelectedBookingId,
+		selectedVisitKey,
+		searchResults,
 		searchMatchDates,
 		bookingsByDateMap,
 		bookingActivityIndex,
@@ -49,6 +56,7 @@ export const BookingInquiryModal = ({
 		activeCustomerHistoryDates,
 		deletedCustomerHistoryDates,
 		handleDateSelect,
+		handleSelectSearchResult,
 		isLoadingBookings,
 		hasBookingLoadError,
 		isBookingDataComplete,
@@ -72,20 +80,31 @@ export const BookingInquiryModal = ({
 	// as "no day is active" and renders every booked day as archived — precisely the
 	// false claim this gate exists to prevent.
 	const isUnavailable = !isLoadingBookings && !isBookingDataComplete;
+	const activeCustomerDateSet = useMemo(
+		() => new Set(activeCustomerHistoryDates),
+		[activeCustomerHistoryDates],
+	);
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent
 				hideClose={true}
-				className="bg-white dark:bg-[#1c1c1e] text-gray-700 dark:text-gray-300 border-black/10 dark:border-white/5 p-0 gap-0 overflow-hidden flex h-[min(620px,85vh)] rounded-2xl sm:rounded-2xl shadow-2xl font-sans w-fit max-w-[95vw]"
+				className="bg-white dark:bg-[#1c1c1e] text-gray-700 dark:text-gray-300 border-black/10 dark:border-white/5 p-0 gap-0 overflow-hidden flex h-[min(620px,85dvh)] max-h-[85dvh] rounded-2xl sm:rounded-2xl shadow-2xl font-sans w-fit max-w-[95vw]"
 			>
 				<DialogHeader className="sr-only">
 					<DialogTitle>Booking Inquiry</DialogTitle>
 				</DialogHeader>
 
 				<div className="flex-1 flex min-w-0 min-h-0 overflow-x-auto">
-					{/* Column 1: Calendar */}
-					<div className="w-[400px] shrink-0 p-8 flex flex-col bg-white dark:bg-[#1c1c1e] border-r border-black/10 dark:border-white/5 overflow-y-auto custom-scrollbar">
+					{/* Column 1: Search & Calendar */}
+					<div className="w-[400px] shrink-0 min-h-0 p-8 flex flex-col gap-5 bg-white dark:bg-[#1c1c1e] border-r border-black/10 dark:border-white/5 overflow-y-auto overscroll-contain pr-2 [scrollbar-gutter:stable]">
+						<BookingInquirySearchField
+							value={searchQuery}
+							onChange={setSearchQuery}
+							onClear={() => setSearchQuery("")}
+							disabled={isLoadingBookings || isUnavailable}
+						/>
+
 						{isLoadingBookings ? (
 							<div className="flex-1 flex flex-col items-center justify-center gap-3 text-gray-500">
 								<Loader2 className="h-6 w-6 animate-spin" />
@@ -122,23 +141,29 @@ export const BookingInquiryModal = ({
 								onMonthChange={setCurrentMonth}
 								onDateSelect={handleDateSelect}
 								bookingsByDateMap={bookingsByDateMap}
-								searchQuery={searchQuery}
+								searchQuery={effectiveSearchQuery}
 								searchMatchDates={searchMatchDates}
-								activeCustomerDateSet={new Set(activeCustomerHistoryDates)}
+								activeCustomerDateSet={activeCustomerDateSet}
 								activityIndex={bookingActivityIndex}
 							/>
 						)}
 					</div>
 
-					{/* Column 2: Customers booked on the selected day */}
+					{/* Column 2: Search Results or Customers booked on the selected day */}
 					<div className="w-[280px] min-w-[220px] min-h-0 bg-white dark:bg-[#1c1c1e] border-r border-black/10 dark:border-white/5 flex flex-col">
 						{isLoadingBookings || isUnavailable ? (
 							<div className="flex-1 p-6 text-xs text-gray-300 dark:text-gray-700 italic">
 								{isLoadingBookings ? "Loading…" : "Unavailable"}
 							</div>
+						) : effectiveSearchQuery ? (
+							<BookingInquirySearchResults
+								results={searchResults}
+								selectedVisitKey={selectedVisitKey}
+								onSelectResult={handleSelectSearchResult}
+							/>
 						) : (
 							<BookingSidebarCustomerList
-								searchQuery={searchQuery}
+								searchQuery=""
 								sidebarGroupedBookings={sidebarGroupedBookings}
 								selectedBookingId={selectedBookingId}
 								setSelectedBookingId={setSelectedBookingId}

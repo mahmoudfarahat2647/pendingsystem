@@ -144,7 +144,8 @@ export const BookingCalendarGrid = ({
 										: "ring-1 ring-black/40 dark:ring-white/50 text-black dark:text-white bg-black/10 dark:bg-white/10"
 									: "hover:bg-black/5 dark:hover:bg-white/5",
 								isSearchMatch && !isSelected && "text-emerald-500 font-bold",
-								isFaded && !isSelected && "opacity-20 pointer-events-none",
+								isFaded && !isSelected && "opacity-20",
+								!isInquiry && isFaded && !isSelected && "pointer-events-none",
 								isActiveCustomerDate &&
 									!isSelected &&
 									!isFaded &&
