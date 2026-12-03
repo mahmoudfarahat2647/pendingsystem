@@ -1,11 +1,28 @@
 import { format, isAfter, subYears } from "date-fns";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { buildBookingActivityIndex } from "@/domain/booking/bookingInquiry";
-import { useDeletedBookingHistoryQuery } from "@/hooks/queries/useDeletedBookingHistoryQuery";
+import {
+	type BookingInquirySourceLine,
+	type BookingVisitSearchResult,
+	buildBookingActivityIndex,
+	buildBookingVisitIndex,
+	EMPTY_BOOKING_VISIT_INDEX,
+	filterBookingVisits,
+	getVisitHistoryDates,
+	parseLocalCalendarDate,
+} from "@/domain/booking/bookingInquiry";
+import { normalizeVin } from "@/domain/order/orderWorkflow";
+import {
+	type DeletedBookingHistoryRow,
+	useDeletedBookingHistoryQuery,
+} from "@/hooks/queries/useDeletedBookingHistoryQuery";
 import { useOrdersQuery } from "@/hooks/queries/useOrdersQuery";
 import type { PendingRow } from "@/types";
 
-const EMPTY_DELETED_ROWS: PendingRow[] = [];
+const EMPTY_ROWS: PendingRow[] = [];
+const EMPTY_DELETED_ROWS: DeletedBookingHistoryRow[] = [];
+const EMPTY_SEARCH_RESULTS: BookingVisitSearchResult[] = [];
+const EMPTY_HISTORY_DATES: string[] = [];
+const EMPTY_DELETED_HISTORY_DATES: ReadonlySet<string> = new Set<string>();
 
 interface UseBookingCalendarOptions {
 	includeDeletedHistory?: boolean;
@@ -24,7 +41,7 @@ interface UseBookingCalendarOptions {
 }
 
 /**
- * Safely parses a "yyyy-MM-dd" string into a local Data object at midnight local time,
+ * Safely parses a "yyyy-MM-dd" string into a local Date object at midnight local time,
  * avoiding the JS default behavior of parsing it as UTC midnight.
  */
 function parseLocalDate(dateStr: string | undefined): Date {
@@ -33,6 +50,33 @@ function parseLocalDate(dateStr: string | undefined): Date {
 	if (Number.isNaN(year) || Number.isNaN(month) || Number.isNaN(day))
 		return new Date(NaN);
 	return new Date(year, month - 1, day);
+}
+
+function getOriginalRecordId(
+	row: PendingRow | DeletedBookingHistoryRow,
+): string {
+	if (
+		"originalRecordId" in row &&
+		typeof row.originalRecordId === "string" &&
+		row.originalRecordId.length > 0
+	) {
+		return row.originalRecordId;
+	}
+	return row.id;
+}
+
+function toInquirySourceLine(
+	source: BookingInquirySourceLine["source"],
+	row: PendingRow | DeletedBookingHistoryRow,
+): BookingInquirySourceLine {
+	return {
+		source,
+		originalRecordId: source === "deleted" ? getOriginalRecordId(row) : row.id,
+		lineId: row.id,
+		customerName: row.customerName,
+		vin: row.vin,
+		bookingDate: row.bookingDate,
+	};
 }
 
 /**
@@ -96,6 +140,8 @@ export function useBookingCalendar({
 		null,
 	);
 
+	const effectiveSearchQuery = searchQuery.trim();
+
 	const isDateInPast = useMemo(() => {
 		const today = new Date();
 		today.setHours(0, 0, 0, 0);
@@ -119,8 +165,8 @@ export function useBookingCalendar({
 	}, [open, initialSearchTerm]);
 
 	const allBookings = useMemo(
-		() => [...bookingRowData, ...archiveRowData, ...deletedRows],
-		[bookingRowData, archiveRowData, deletedRows],
+		() => [...bookingRowData, ...archiveRowData],
+		[bookingRowData, archiveRowData],
 	);
 
 	// Active vs Archived Booking is decided by which stage query returned the line,
@@ -131,18 +177,44 @@ export function useBookingCalendar({
 		[bookingRowData],
 	);
 
-	const deletedRowIds = useMemo(
-		() => new Set(deletedRows.map((row) => row.id)),
-		[deletedRows],
-	);
+	// Inquiry mode: build and sort the visit index once per source data change.
+	const inquiryRowsByLineId = useMemo(() => {
+		if (!includeDeletedHistory) return new Map<string, PendingRow>();
+		const map = new Map<string, PendingRow>();
+		for (const row of deletedRows) map.set(row.id, row);
+		for (const row of archiveRowData) map.set(row.id, row);
+		for (const row of bookingRowData) map.set(row.id, row);
+		return map;
+	}, [includeDeletedHistory, bookingRowData, archiveRowData, deletedRows]);
 
-	const filteredBookings = useMemo(() => {
+	const inquiryVisitIndex = useMemo(() => {
+		if (!includeDeletedHistory) return EMPTY_BOOKING_VISIT_INDEX;
+		const lines: BookingInquirySourceLine[] = [
+			...bookingRowData.map((row) => toInquirySourceLine("booking", row)),
+			...archiveRowData.map((row) => toInquirySourceLine("archive", row)),
+			...deletedRows.map((row) => toInquirySourceLine("deleted", row)),
+		];
+		return buildBookingVisitIndex(lines);
+	}, [includeDeletedHistory, bookingRowData, archiveRowData, deletedRows]);
+
+	const searchResults = useMemo(() => {
+		if (!includeDeletedHistory || !isBookingDataComplete) {
+			return EMPTY_SEARCH_RESULTS;
+		}
+		if (!effectiveSearchQuery) return EMPTY_SEARCH_RESULTS;
+		return filterBookingVisits(inquiryVisitIndex, effectiveSearchQuery);
+	}, [
+		includeDeletedHistory,
+		isBookingDataComplete,
+		inquiryVisitIndex,
+		effectiveSearchQuery,
+	]);
+
+	// Scheduling mode: preserve the two-year window and existing search behavior.
+	const schedulingFilteredBookings = useMemo(() => {
+		if (includeDeletedHistory) return EMPTY_ROWS;
 		return allBookings.filter((b) => {
-			if (
-				!deletedRowIds.has(b.id) &&
-				!isAfter(parseLocalDate(b.bookingDate), twoYearsAgo)
-			)
-				return false;
+			if (!isAfter(parseLocalDate(b.bookingDate), twoYearsAgo)) return false;
 			if (!searchQuery) return true;
 			const query = searchQuery.toLowerCase();
 			return (
@@ -152,25 +224,39 @@ export function useBookingCalendar({
 				b.bookingDate?.includes(query)
 			);
 		});
-	}, [allBookings, deletedRowIds, twoYearsAgo, searchQuery]);
+	}, [includeDeletedHistory, allBookings, twoYearsAgo, searchQuery]);
 
-	const searchMatchDates = useMemo(
-		() =>
-			new Set(
-				filteredBookings.map((b) => b.bookingDate).filter(Boolean) as string[],
-			),
-		[filteredBookings],
-	);
+	const searchMatchDates = useMemo(() => {
+		if (includeDeletedHistory) {
+			return new Set(searchResults.map((result) => result.bookingDate));
+		}
+		return new Set(
+			schedulingFilteredBookings
+				.map((b) => b.bookingDate)
+				.filter(Boolean) as string[],
+		);
+	}, [includeDeletedHistory, searchResults, schedulingFilteredBookings]);
 
-	// Group bookings by date, but only keep one representative row per unique VIN (customer)
-	// This ensures the calendar shows customer count, not parts count
+	// Group bookings by date, keeping one representative row per visit/customer.
+	// This ensures the calendar shows customer count, not parts count.
 	const bookingsByDateMap = useMemo(() => {
 		const map: Record<string, PendingRow[]> = {};
+		if (includeDeletedHistory) {
+			for (const [dateKey, visits] of inquiryVisitIndex.visitsByDate) {
+				const reps = visits
+					.map((visit) => inquiryRowsByLineId.get(visit.representativeLineId))
+					.filter((row): row is PendingRow => row !== undefined);
+				if (reps.length > 0) {
+					map[dateKey] = reps;
+				}
+			}
+			return map;
+		}
+
 		allBookings.forEach((b) => {
 			if (
 				b.bookingDate &&
-				(deletedRowIds.has(b.id) ||
-					isAfter(parseLocalDate(b.bookingDate), twoYearsAgo))
+				isAfter(parseLocalDate(b.bookingDate), twoYearsAgo)
 			) {
 				if (!map[b.bookingDate]) map[b.bookingDate] = [];
 				// Only add if this VIN is not already in the list for this date
@@ -183,13 +269,25 @@ export function useBookingCalendar({
 			}
 		});
 		return map;
-	}, [allBookings, deletedRowIds, twoYearsAgo]);
+	}, [
+		includeDeletedHistory,
+		inquiryVisitIndex,
+		inquiryRowsByLineId,
+		allBookings,
+		twoYearsAgo,
+	]);
 
 	const selectedDateKey = format(selectedDate, "yyyy-MM-dd");
 
 	const sidebarGroupedBookings = useMemo(() => {
+		// Keep Inquiry's normal day list independent of search text so typing or
+		// clearing never triggers auto-selection to swap a historical visit.
+		if (includeDeletedHistory) {
+			return bookingsByDateMap[selectedDateKey] || EMPTY_ROWS;
+		}
+
 		const list = searchQuery
-			? filteredBookings
+			? schedulingFilteredBookings
 			: bookingsByDateMap[selectedDateKey] || [];
 		const groups: Record<string, PendingRow[]> = {};
 		list.forEach((b) => {
@@ -198,7 +296,13 @@ export function useBookingCalendar({
 			groups[key].push(b);
 		});
 		return Object.values(groups).map((g) => g[0]);
-	}, [filteredBookings, searchQuery, selectedDateKey, bookingsByDateMap]);
+	}, [
+		includeDeletedHistory,
+		schedulingFilteredBookings,
+		searchQuery,
+		selectedDateKey,
+		bookingsByDateMap,
+	]);
 
 	useEffect(() => {
 		if (skipAutoSelect) return;
@@ -212,12 +316,23 @@ export function useBookingCalendar({
 			// most often lost because the user clicked a Booking History date for the
 			// vehicle they were already viewing — that vehicle just isn't first in the
 			// rebuilt list. Falling back to index 0 there silently swaps in a different
-			// customer. Prefer the entry matching the outgoing VIN, looked up in
-			// allBookings since the outgoing row may no longer be in this day's group.
+			// customer. Prefer the entry matching the outgoing VIN, looked up in the
+			// full line map since the outgoing row may no longer be in this day's group.
 			if (suppressHistoryJump && selectedBookingId) {
-				const previousRep = allBookings.find((b) => b.id === selectedBookingId);
-				const preferred = previousRep?.vin
-					? sidebarGroupedBookings.find((b) => b.vin === previousRep.vin)
+				const previousRep = includeDeletedHistory
+					? inquiryRowsByLineId.get(selectedBookingId)
+					: allBookings.find((b) => b.id === selectedBookingId);
+				const previousVin = previousRep?.vin
+					? includeDeletedHistory
+						? normalizeVin(previousRep.vin)
+						: previousRep.vin
+					: "";
+				const preferred = previousVin
+					? sidebarGroupedBookings.find((b) =>
+							includeDeletedHistory
+								? normalizeVin(b.vin) === previousVin
+								: b.vin === previousVin,
+						)
 					: undefined;
 				if (preferred) nextId = preferred.id;
 			}
@@ -228,17 +343,40 @@ export function useBookingCalendar({
 		selectedBookingId,
 		skipAutoSelect,
 		suppressHistoryJump,
+		includeDeletedHistory,
+		inquiryRowsByLineId,
 		allBookings,
 	]);
 
+	const selectedVisitKey = useMemo(() => {
+		if (!includeDeletedHistory || !selectedBookingId) return null;
+		return inquiryVisitIndex.visitKeyByLineId.get(selectedBookingId) ?? null;
+	}, [includeDeletedHistory, selectedBookingId, inquiryVisitIndex]);
+
 	const activeCustomerBookings = useMemo(() => {
+		if (includeDeletedHistory) {
+			if (!selectedVisitKey) return EMPTY_ROWS;
+			const visit = inquiryVisitIndex.visitsByKey.get(selectedVisitKey);
+			if (!visit) return EMPTY_ROWS;
+			return visit.memberLineIds
+				.map((lineId) => inquiryRowsByLineId.get(lineId))
+				.filter((row): row is PendingRow => row !== undefined);
+		}
+
 		const selectedRep = allBookings.find((b) => b.id === selectedBookingId);
 		if (!selectedRep || !selectedRep.vin) return [];
 		return allBookings.filter(
 			(b) =>
 				b.vin === selectedRep.vin && b.bookingDate === selectedRep.bookingDate,
 		);
-	}, [allBookings, selectedBookingId]);
+	}, [
+		includeDeletedHistory,
+		selectedVisitKey,
+		inquiryVisitIndex,
+		inquiryRowsByLineId,
+		allBookings,
+		selectedBookingId,
+	]);
 
 	const activeBookingRep = activeCustomerBookings[0];
 	const consolidatedNotes = useMemo(
@@ -253,20 +391,23 @@ export function useBookingCalendar({
 		[activeCustomerBookings],
 	);
 
-	const deletedCustomerHistoryDates = useMemo(() => {
-		if (!activeBookingRep?.vin) return new Set<string>();
-		const deletedDates = new Set<string>();
-		const retainedDates = new Set<string>();
-		for (const row of allBookings) {
-			if (row.vin !== activeBookingRep.vin || !row.bookingDate) continue;
-			const dates = deletedRowIds.has(row.id) ? deletedDates : retainedDates;
-			dates.add(row.bookingDate);
+	const inquiryHistory = useMemo(() => {
+		if (!includeDeletedHistory) {
+			return {
+				historyDates: EMPTY_HISTORY_DATES,
+				deletedHistoryDates: EMPTY_DELETED_HISTORY_DATES,
+			};
 		}
-		for (const date of retainedDates) deletedDates.delete(date);
-		return deletedDates;
-	}, [activeBookingRep, allBookings, deletedRowIds]);
+		return getVisitHistoryDates(inquiryVisitIndex, selectedVisitKey);
+	}, [includeDeletedHistory, inquiryVisitIndex, selectedVisitKey]);
+
+	const deletedCustomerHistoryDates = useMemo(() => {
+		if (includeDeletedHistory) return inquiryHistory.deletedHistoryDates;
+		return EMPTY_DELETED_HISTORY_DATES;
+	}, [includeDeletedHistory, inquiryHistory]);
 
 	const activeCustomerHistoryDates = useMemo(() => {
+		if (includeDeletedHistory) return inquiryHistory.historyDates;
 		if (!activeBookingRep?.vin) return [];
 		return Array.from(
 			new Set(
@@ -275,7 +416,7 @@ export function useBookingCalendar({
 					.map((b) => b.bookingDate as string),
 			),
 		).sort((a, b) => parseLocalDate(b).getTime() - parseLocalDate(a).getTime());
-	}, [allBookings, activeBookingRep]);
+	}, [includeDeletedHistory, inquiryHistory, allBookings, activeBookingRep]);
 
 	useEffect(() => {
 		if (suppressHistoryJump) return;
@@ -303,6 +444,17 @@ export function useBookingCalendar({
 		setSelectedDate(day);
 	};
 
+	const handleSelectSearchResult = (visitKey: string) => {
+		if (!includeDeletedHistory) return;
+		const visit = inquiryVisitIndex.visitsByKey.get(visitKey);
+		if (!visit) return;
+		const targetDate = parseLocalCalendarDate(visit.bookingDate);
+		if (!targetDate) return;
+		setCurrentMonth(targetDate);
+		setSelectedDate(targetDate);
+		setSelectedBookingId(visit.representativeLineId);
+	};
+
 	return {
 		currentMonth,
 		setCurrentMonth,
@@ -314,8 +466,11 @@ export function useBookingCalendar({
 		setPreBookingStatus,
 		searchQuery,
 		setSearchQuery,
+		effectiveSearchQuery,
 		selectedBookingId,
 		setSelectedBookingId,
+		selectedVisitKey,
+		searchResults,
 		searchMatchDates,
 		bookingsByDateMap,
 		bookingActivityIndex,
@@ -326,6 +481,7 @@ export function useBookingCalendar({
 		activeCustomerHistoryDates,
 		deletedCustomerHistoryDates,
 		handleDateSelect,
+		handleSelectSearchResult,
 		isDateInPast,
 		isLoadingBookings,
 		hasBookingLoadError,
