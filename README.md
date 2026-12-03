@@ -104,9 +104,9 @@ public/               Static assets
 4. `booking` - Appointment scheduling and rebooking.
 5. `archive` - Historical records and reorder recovery.
 
-Booking Inquiry retains visits when a row with a booking date is deleted from any stage. Open the original booking date from the header to see the customer, vehicle, and parts. A fully deleted visit displays **Deleted** beside its date in Booking History.
+Booking Inquiry (opened from the header calendar icon) provides a read-only calendar and cross-date visit search across the **Booking** stage, **Archive** stage, and preserved deleted booking history, including visits older than two years. Starting from the first non-whitespace character, search matches customer names (trimmed, lowercased, with Arabic vowel marks/tatweel stripped and `أ`/`إ`/`آ` folded to `ا`, while keeping `ة`/`ه` and `ى`/`ي` distinct) and case-insensitive trimmed VIN substrings. Results render one entry per visit sorted newest-first with its **Active**, **Archived**, or **Deleted** status; selecting a result jumps the calendar and details panel to that exact visit's month, day, and parts (and **Deleted** badges also appear beside deleted-only dates in Booking History). Typing or clearing via `Escape` or the clear button leaves the current date and selection in place while restoring the selected day's customer list, and month arrows, day buttons (including faded non-matching days), and Booking History links remain interactive while a query is active. Search is disabled and partial results are hidden until all three sources succeed, preserving the incomplete-data message and **Retry** button to refetch unsuccessful sources.
 
-Apply `supabase/migrations/20261129_preserve_deleted_booking_history.sql` before deploying this feature. It preserves visits deleted after the migration runs.
+Apply `supabase/migrations/20261129_preserve_deleted_booking_history.sql` before deploying deleted-history preservation. It retains visits with a booking date that are deleted after the migration runs.
 
 ## Documentation
 Files under `docs/` are treated as protected reference material. Update them intentionally and explicitly rather than as part of routine wording cleanup.

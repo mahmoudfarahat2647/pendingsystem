@@ -98,7 +98,9 @@ export const BookingCalendarGrid = ({
 				{calendarDays.map((day) => {
 					const dateKey = format(day, "yyyy-MM-dd");
 					const _hasBookings = !!bookingsByDateMap[dateKey];
-					const isSearchMatch = searchQuery && searchMatchDates.has(dateKey);
+					const isSearchMatch = Boolean(
+						searchQuery && searchMatchDates.has(dateKey),
+					);
 					const isSelected = isSameDay(day, selectedDate);
 					const isCurrentMonth = isSameMonth(day, monthStart);
 					const isFaded = searchQuery && !isSearchMatch;
@@ -139,12 +141,13 @@ export const BookingCalendarGrid = ({
 									? "text-gray-300 dark:text-gray-800"
 									: "text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white",
 								isSelected
-									? searchQuery
+									? searchQuery && isSearchMatch
 										? "ring-2 ring-emerald-500 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
 										: "ring-1 ring-black/40 dark:ring-white/50 text-black dark:text-white bg-black/10 dark:bg-white/10"
 									: "hover:bg-black/5 dark:hover:bg-white/5",
 								isSearchMatch && !isSelected && "text-emerald-500 font-bold",
-								isFaded && !isSelected && "opacity-20 pointer-events-none",
+								isFaded && !isSelected && "opacity-20",
+								!isInquiry && isFaded && !isSelected && "pointer-events-none",
 								isActiveCustomerDate &&
 									!isSelected &&
 									!isFaded &&

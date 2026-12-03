@@ -1,11 +1,12 @@
 import "@testing-library/jest-dom";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingCalendarGrid } from "@/components/booking/BookingCalendarGrid";
 import { BookingSidebarCustomerList } from "@/components/booking/BookingSidebarCustomerList";
 import { BookingInquiryModal } from "@/components/shared/BookingInquiryModal";
 import { EMPTY_BOOKING_ACTIVITY_INDEX } from "@/domain/booking/bookingInquiry";
+import type { DeletedBookingHistoryRow } from "@/hooks/queries/useDeletedBookingHistoryQuery";
 import type { PendingRow } from "@/types";
 
 /**
@@ -55,6 +56,11 @@ const queryMocks = vi.hoisted(() => ({
 		{ isLoading: boolean; isError: boolean; isSuccess: boolean }
 	>,
 	refetch: vi.fn(),
+	refetchByStage: {
+		booking: vi.fn(),
+		archive: vi.fn(),
+		deleted: vi.fn(),
+	},
 }));
 
 vi.mock("@/hooks/queries/useOrdersQuery", () => ({
@@ -69,7 +75,12 @@ vi.mock("@/hooks/queries/useOrdersQuery", () => ({
 			isLoading: state.isLoading,
 			isError: state.isError,
 			isSuccess: state.isSuccess,
-			refetch: queryMocks.refetch,
+			refetch: () => {
+				queryMocks.refetch();
+				if (stage === "booking") return queryMocks.refetchByStage.booking();
+				if (stage === "archive") return queryMocks.refetchByStage.archive();
+				return undefined;
+			},
 		};
 	},
 }));
@@ -78,25 +89,20 @@ vi.mock("@/hooks/queries/useDeletedBookingHistoryQuery", () => ({
 	useDeletedBookingHistoryQuery: () => ({
 		...(queryMocks.stateByStage.deleted ?? LOADED),
 		data: queryMocks.rowsByStage.deleted,
-		refetch: queryMocks.refetch,
+		refetch: () => {
+			queryMocks.refetch();
+			return queryMocks.refetchByStage.deleted();
+		},
 	}),
 }));
 
-const setStages = (booking: QueryState, archive: QueryState) => {
-	queryMocks.stateByStage = { booking, archive };
+const setStages = (
+	booking: QueryState,
+	archive: QueryState,
+	deleted: QueryState = LOADED,
+) => {
+	queryMocks.stateByStage = { booking, archive, deleted };
 };
-
-vi.mock("@/components/ui/dialog", () => ({
-	Dialog: ({ open, children }: { open: boolean; children: ReactNode }) =>
-		open ? <div data-testid="inquiry-dialog">{children}</div> : null,
-	DialogContent: ({ children }: { children: ReactNode }) => (
-		<div>{children}</div>
-	),
-	DialogHeader: ({ children }: { children: ReactNode }) => (
-		<div>{children}</div>
-	),
-	DialogTitle: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}));
 
 const row = (
 	over: Partial<PendingRow> & { id: string; vin: string; bookingDate: string },
@@ -107,8 +113,22 @@ const row = (
 		...over,
 	}) as PendingRow;
 
-const renderInquiry = () =>
-	render(<BookingInquiryModal open={true} onOpenChange={vi.fn()} />);
+const deletedRow = (
+	over: Partial<DeletedBookingHistoryRow> & {
+		id: string;
+		originalRecordId: string;
+		vin: string;
+		bookingDate: string;
+	},
+): DeletedBookingHistoryRow =>
+	({
+		customerName: `Customer ${over.vin}`,
+		description: "A deleted part",
+		...over,
+	}) as DeletedBookingHistoryRow;
+
+const renderInquiry = (onOpenChange = vi.fn()) =>
+	render(<BookingInquiryModal open={true} onOpenChange={onOpenChange} />);
 
 /** The 16th is "today" in every test below. */
 const dayCell = (label: RegExp) => screen.getByLabelText(label);
@@ -117,6 +137,20 @@ describe("Booking Inquiry (integration)", () => {
 	beforeEach(() => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		vi.setSystemTime(new Date(2026, 8, 16, 9, 0, 0));
+		Object.defineProperty(window, "matchMedia", {
+			writable: true,
+			configurable: true,
+			value: vi.fn().mockImplementation((query: string) => ({
+				matches: false,
+				media: query,
+				onchange: null,
+				addListener: vi.fn(),
+				removeListener: vi.fn(),
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+				dispatchEvent: vi.fn(),
+			})),
+		});
 		queryMocks.rowsByStage = {};
 		setStages(LOADED, LOADED);
 		vi.clearAllMocks();
@@ -488,6 +522,698 @@ describe("Booking Inquiry (integration)", () => {
 			fireEvent.click(screen.getByRole("button", { name: /retry/i }));
 
 			expect(queryMocks.refetch).toHaveBeenCalled();
+		});
+	});
+
+	describe("global visit search", () => {
+		it("searches partial name and VIN without moving current date or details until selected, then opens November 16, 2023", async () => {
+			const user = userEvent.setup({
+				advanceTimers: vi.advanceTimersByTime,
+			});
+			queryMocks.rowsByStage = {
+				booking: [
+					row({
+						id: "today-1",
+						vin: "VINTODAY",
+						bookingDate: "2026-09-16",
+						customerName: "Today Customer",
+						description: "Today bumper",
+					}),
+				],
+				archive: [
+					row({
+						id: "nov-2023",
+						vin: "VF1RFA001122",
+						bookingDate: "2023-11-16T00:00:00Z",
+						customerName: "أَحـمد المنصور",
+						model: "Koleos",
+						description: "November 2023 compressor",
+					}),
+				],
+			};
+
+			renderInquiry();
+
+			const searchInput = screen.getByRole("searchbox", {
+				name: /search bookings by customer name or vin/i,
+			});
+			expect(searchInput).toHaveAttribute("placeholder", "Search");
+			expect(searchInput).toHaveAccessibleDescription(
+				"Search across all dates",
+			);
+
+			// Partial Arabic name search leaves current date and details untouched
+			await user.type(searchInput, "احمد");
+			expect(
+				screen.getByRole("heading", { name: /search results/i }),
+			).toBeInTheDocument();
+			expect(dayCell(/16 September 2026/)).toHaveAttribute(
+				"aria-current",
+				"date",
+			);
+			expect(
+				screen.getByRole("heading", { name: "Today Customer" }),
+			).toBeInTheDocument();
+			expect(screen.getByText("Today bumper")).toBeInTheDocument();
+
+			// VIN substring search also finds the Nov 2023 visit without navigating yet
+			await user.clear(searchInput);
+			await user.type(searchInput, "rfa0011");
+			expect(dayCell(/16 September 2026/)).toHaveAttribute(
+				"aria-current",
+				"date",
+			);
+			expect(screen.getByText("Today bumper")).toBeInTheDocument();
+
+			const novResult = screen.getByRole("button", {
+				name: /أَحـمد المنصور.*Nov 16, 2023/i,
+			});
+			expect(within(novResult).getByText("Archived")).toBeInTheDocument();
+			expect(within(novResult).getByText("VF1RFA001122")).toBeInTheDocument();
+
+			// Selecting the result navigates to November 16, 2023 and displays its part details
+			await user.click(novResult);
+			expect(
+				screen.getByRole("heading", { name: /^November 2023$/i }),
+			).toBeInTheDocument();
+			expect(dayCell(/16 November 2023/)).toHaveAttribute(
+				"aria-current",
+				"date",
+			);
+			expect(novResult).toHaveAttribute("aria-current", "true");
+			expect(novResult.className).toContain("renault-yellow");
+			expect(
+				screen.getByRole("heading", { name: "أَحـمد المنصور" }),
+			).toBeInTheDocument();
+			expect(screen.getByText("November 2023 compressor")).toBeInTheDocument();
+		});
+
+		it("displays deleted-only blank-VIN visit with Deleted label, em dash, and both part details", async () => {
+			const user = userEvent.setup({
+				advanceTimers: vi.advanceTimersByTime,
+			});
+			queryMocks.rowsByStage = {
+				deleted: [
+					deletedRow({
+						id: "del-1:0",
+						originalRecordId: "del-1",
+						vin: "",
+						bookingDate: "2024-03-12",
+						customerName: "Walk-in Nadia",
+						model: "Megane",
+						description: "Deleted front pad",
+					}),
+					deletedRow({
+						id: "del-1:1",
+						originalRecordId: "del-1",
+						vin: "",
+						bookingDate: "2024-03-12",
+						customerName: "Walk-in Nadia",
+						model: "Megane",
+						description: "Deleted rear disc",
+					}),
+				],
+			};
+
+			renderInquiry();
+
+			const searchInput = screen.getByRole("searchbox", {
+				name: /search bookings by customer name or vin/i,
+			});
+			await user.type(searchInput, "nadia");
+
+			const resultButton = screen.getByRole("button", {
+				name: /Walk-in Nadia/i,
+			});
+			expect(within(resultButton).getByText("Deleted")).toBeInTheDocument();
+			expect(within(resultButton).getByText("—")).toBeInTheDocument();
+			expect(
+				within(resultButton).getByText("Mar 12, 2024"),
+			).toBeInTheDocument();
+
+			await user.click(resultButton);
+			expect(
+				screen.getByRole("heading", { name: "Walk-in Nadia" }),
+			).toBeInTheDocument();
+			expect(screen.getByText("Deleted front pad")).toBeInTheDocument();
+			expect(screen.getByText("Deleted rear disc")).toBeInTheDocument();
+		});
+
+		it("clears via keyboard, returning focus to input, switching heading to Customers, and retaining the selected visit", async () => {
+			const user = userEvent.setup({
+				advanceTimers: vi.advanceTimersByTime,
+			});
+			const onOpenChange = vi.fn();
+			queryMocks.rowsByStage = {
+				booking: [
+					row({
+						id: "today-1",
+						vin: "VINTODAY",
+						bookingDate: "2026-09-16",
+						customerName: "Today Visit",
+					}),
+				],
+				archive: [
+					row({
+						id: "old-1",
+						vin: "VINOLD99",
+						bookingDate: "2023-11-16",
+						customerName: "Historical Visit",
+						description: "Historical alternator",
+					}),
+				],
+			};
+
+			renderInquiry(onOpenChange);
+
+			const searchInput = screen.getByRole("searchbox", {
+				name: /search bookings by customer name or vin/i,
+			});
+			await user.type(searchInput, "historical");
+			await user.click(
+				screen.getByRole("button", { name: /Historical Visit/i }),
+			);
+
+			expect(
+				screen.getByRole("heading", { name: "Historical Visit" }),
+			).toBeInTheDocument();
+
+			const clearButton = screen.getByRole("button", {
+				name: "Clear booking search",
+			});
+			clearButton.focus();
+			await user.keyboard("{Enter}");
+
+			expect(searchInput).toHaveValue("");
+			expect(searchInput).toHaveFocus();
+			expect(
+				screen.getByRole("heading", { name: /customers/i }),
+			).toBeInTheDocument();
+			expect(dayCell(/16 November 2023/)).toHaveAttribute(
+				"aria-current",
+				"date",
+			);
+			expect(
+				screen.getByRole("heading", { name: "Historical Visit" }),
+			).toBeInTheDocument();
+			expect(screen.getByText("Historical alternator")).toBeInTheDocument();
+
+			// Escape on non-empty search clears the query, keeps focus, and does NOT close the Radix dialog
+			await user.type(searchInput, "today");
+			expect(
+				screen.getByRole("heading", { name: /search results/i }),
+			).toBeInTheDocument();
+			await user.keyboard("{Escape}");
+			expect(searchInput).toHaveValue("");
+			expect(searchInput).toHaveFocus();
+			expect(
+				screen.getByRole("heading", { name: /customers/i }),
+			).toBeInTheDocument();
+			expect(onOpenChange).not.toHaveBeenCalledWith(false);
+
+			// Escape when search is already empty closes the dialog normally
+			await user.keyboard("{Escape}");
+			expect(onOpenChange).toHaveBeenCalledWith(false);
+		});
+
+		it("supports manual day clicks, month arrows, Booking History links, and whitespace reset while searching", async () => {
+			const user = userEvent.setup({
+				advanceTimers: vi.advanceTimersByTime,
+			});
+			queryMocks.rowsByStage = {
+				booking: [
+					row({
+						id: "b-16",
+						vin: "VINMATCH",
+						bookingDate: "2026-09-16",
+						customerName: "Matching Customer",
+						description: "Sep 16 part",
+					}),
+					row({
+						id: "b-20",
+						vin: "VINOTHER",
+						bookingDate: "2026-09-20",
+						customerName: "Day Twenty Regular",
+						description: "Sep 20 part",
+					}),
+				],
+				archive: [
+					row({
+						id: "a-hist",
+						vin: "VINMATCH",
+						bookingDate: "2026-08-05",
+						customerName: "Matching Customer",
+						description: "Aug 5 part",
+					}),
+				],
+			};
+
+			renderInquiry();
+
+			const searchInput = screen.getByRole("searchbox", {
+				name: /search bookings by customer name or vin/i,
+			});
+			await user.type(searchInput, "matching");
+
+			// Clicking a faded non-matching day selects that date (no pointer-events-none in Inquiry)
+			const nonMatchingDay = dayCell(/20 September 2026/);
+			expect(nonMatchingDay.className).toContain("opacity-20");
+			expect(nonMatchingDay.className).not.toContain("pointer-events-none");
+			await user.click(nonMatchingDay);
+			expect(dayCell(/20 September 2026/)).toHaveAttribute(
+				"aria-current",
+				"date",
+			);
+
+			// Clearing reveals that newly selected day's regular customers
+			await user.click(
+				screen.getByRole("button", { name: "Clear booking search" }),
+			);
+			expect(
+				screen.getByRole("heading", { name: /customers/i }),
+			).toBeInTheDocument();
+			expect(
+				screen.getByText("Day Twenty Regular", { selector: "bdi" }),
+			).toBeInTheDocument();
+
+			// Month arrows and Booking History link remain usable while searching
+			await user.type(searchInput, "matching");
+			await user.click(screen.getByRole("button", { name: /previous month/i }));
+			expect(screen.getByText(/August 2026/i)).toBeInTheDocument();
+			await user.click(screen.getByRole("button", { name: /next month/i }));
+			expect(screen.getByText(/September 2026/i)).toBeInTheDocument();
+
+			await user.click(
+				screen.getByRole("button", {
+					name: /Matching Customer.*Sep 16, 2026/i,
+				}),
+			);
+			await user.click(screen.getByRole("button", { name: "Aug 5, 2026" }));
+			expect(screen.getByText(/August 2026/i)).toBeInTheDocument();
+			expect(dayCell(/^5 August 2026/)).toHaveAttribute("aria-current", "date");
+			expect(screen.getByText("Aug 5 part")).toBeInTheDocument();
+
+			// Whitespace-only input restores ordinary day styles and Customers list
+			await user.clear(searchInput);
+			await user.type(searchInput, "   ");
+			expect(
+				screen.getByRole("heading", { name: /customers/i }),
+			).toBeInTheDocument();
+			expect(dayCell(/10 August 2026/).className).not.toContain("opacity-20");
+		});
+
+		it("announces unmatched queries politely", async () => {
+			const user = userEvent.setup({
+				advanceTimers: vi.advanceTimersByTime,
+			});
+			queryMocks.rowsByStage = {
+				booking: [
+					row({
+						id: "b-1",
+						vin: "VIN1",
+						bookingDate: "2026-09-16",
+						customerName: "Layla",
+					}),
+				],
+			};
+
+			renderInquiry();
+
+			const searchInput = screen.getByRole("searchbox", {
+				name: /search bookings by customer name or vin/i,
+			});
+			await user.type(searchInput, "nonexistent-xyz");
+
+			const statusRegion = screen.getByRole("status");
+			expect(statusRegion).toHaveAttribute("aria-live", "polite");
+			expect(statusRegion).toHaveTextContent("No bookings match your search.");
+		});
+
+		it("disables search and hides partial results when deleted history fails or is paused, then recovers on Retry", async () => {
+			const user = userEvent.setup({
+				advanceTimers: vi.advanceTimersByTime,
+			});
+			queryMocks.rowsByStage = {
+				booking: [
+					row({
+						id: "b-1",
+						vin: "VINACTIVE",
+						bookingDate: "2026-09-16",
+						customerName: "Active Only",
+					}),
+				],
+				deleted: [
+					deletedRow({
+						id: "del-rec:0",
+						originalRecordId: "del-rec",
+						vin: "VINDEL99",
+						bookingDate: "2022-05-10",
+						customerName: "Recovered Deleted Visit",
+						description: "Recovered gasket",
+					}),
+				],
+			};
+
+			// Loading state disables search
+			setStages(LOADING, LOADED, LOADED);
+			const { rerender } = renderInquiry();
+			expect(
+				screen.getByRole("searchbox", {
+					name: /search bookings by customer name or vin/i,
+				}),
+			).toBeDisabled();
+			expect(
+				screen.queryByRole("heading", { name: /search results/i }),
+			).not.toBeInTheDocument();
+
+			// Deleted history failure disables search, hides partial results, and retries only deleted source
+			setStages(LOADED, LOADED, FAILED);
+			rerender(<BookingInquiryModal open={true} onOpenChange={vi.fn()} />);
+
+			expect(
+				screen.getByRole("searchbox", {
+					name: /search bookings by customer name or vin/i,
+				}),
+			).toBeDisabled();
+			expect(
+				screen.queryByRole("heading", { name: /search results/i }),
+			).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole("button", { name: /Active Only/i }),
+			).not.toBeInTheDocument();
+			expect(screen.getByText("Unavailable")).toBeInTheDocument();
+			expect(screen.getByText(/incomplete data/i)).toBeInTheDocument();
+
+			await user.click(screen.getByRole("button", { name: /retry/i }));
+			expect(queryMocks.refetchByStage.deleted).toHaveBeenCalledTimes(1);
+			expect(queryMocks.refetchByStage.booking).not.toHaveBeenCalled();
+			expect(queryMocks.refetchByStage.archive).not.toHaveBeenCalled();
+
+			// Paused deleted history also blocks search and hides partial results
+			setStages(LOADED, LOADED, PAUSED);
+			rerender(<BookingInquiryModal open={true} onOpenChange={vi.fn()} />);
+			expect(
+				screen.getByRole("searchbox", {
+					name: /search bookings by customer name or vin/i,
+				}),
+			).toBeDisabled();
+			expect(screen.getByText(/has not finished loading/i)).toBeInTheDocument();
+
+			// After recovery, search is enabled and preserved deleted visit is searchable
+			setStages(LOADED, LOADED, LOADED);
+			rerender(<BookingInquiryModal open={true} onOpenChange={vi.fn()} />);
+
+			const searchInput = screen.getByRole("searchbox", {
+				name: /search bookings by customer name or vin/i,
+			});
+			expect(searchInput).toBeEnabled();
+			await user.type(searchInput, "recovered deleted");
+
+			const recoveredResult = screen.getByRole("button", {
+				name: /Recovered Deleted Visit/i,
+			});
+			await user.click(recoveredResult);
+			expect(screen.getByText("Recovered gasket")).toBeInTheDocument();
+		});
+
+		it("keeps the selected visit visible across a data refresh that changes its representative line ID", async () => {
+			const user = userEvent.setup({
+				advanceTimers: vi.advanceTimersByTime,
+			});
+			queryMocks.rowsByStage = {
+				booking: [
+					row({
+						id: "other-first-2023",
+						vin: "VINOTHER",
+						bookingDate: "2023-11-16",
+						customerName: "First Day Customer",
+						description: "Other customer part",
+					}),
+					row({
+						id: "target-active",
+						vin: "VINTARGET",
+						bookingDate: "2023-11-16",
+						customerName: "Target Refresh Customer",
+						description: "Active line part",
+					}),
+				],
+				archive: [
+					row({
+						id: "target-archived",
+						vin: "VINTARGET",
+						bookingDate: "2023-11-16",
+						customerName: "Target Refresh Customer",
+						description: "Remaining archived part",
+					}),
+				],
+			};
+
+			const { rerender } = renderInquiry();
+
+			const searchInput = screen.getByRole("searchbox", {
+				name: /search bookings by customer name or vin/i,
+			});
+			await user.type(searchInput, "Target Refresh");
+			await user.click(
+				screen.getByRole("button", { name: /Target Refresh Customer/i }),
+			);
+
+			expect(
+				screen.getByRole("heading", { name: "Target Refresh Customer" }),
+			).toBeInTheDocument();
+			expect(screen.getByText("Active line part")).toBeInTheDocument();
+			expect(screen.getByText("Remaining archived part")).toBeInTheDocument();
+
+			// Refresh removes the active line while the archived line for the same visit stays.
+			queryMocks.rowsByStage = {
+				...queryMocks.rowsByStage,
+				booking: [queryMocks.rowsByStage.booking[0]],
+			};
+			rerender(<BookingInquiryModal open={true} onOpenChange={vi.fn()} />);
+
+			expect(
+				screen.getByRole("heading", { name: "Target Refresh Customer" }),
+			).toBeInTheDocument();
+			expect(screen.getByText("Remaining archived part")).toBeInTheDocument();
+			expect(screen.queryByText("Other customer part")).not.toBeInTheDocument();
+		});
+
+		it("shows all saved parts when opening a multi-part booking or archive result", async () => {
+			const user = userEvent.setup({
+				advanceTimers: vi.advanceTimersByTime,
+			});
+			queryMocks.rowsByStage = {
+				booking: [
+					row({
+						id: "multi-b",
+						vin: "VINMULTIBOOK",
+						bookingDate: "2026-09-16",
+						customerName: "Multi Booking Customer",
+						partNumber: "PN-B1",
+						description: "Booking Part One",
+						parts: [
+							{
+								id: "pb1",
+								partNumber: "PN-B1",
+								description: "Booking Part One",
+								quantity: 1,
+							},
+							{
+								id: "pb2",
+								partNumber: "PN-B2",
+								description: "Booking Part Two",
+								quantity: 2,
+							},
+						],
+					}),
+				],
+				archive: [
+					row({
+						id: "multi-a",
+						vin: "VINMULTIARCH",
+						bookingDate: "2024-04-10",
+						customerName: "Multi Archive Customer",
+						partNumber: "PN-A1",
+						description: "Archive Part One",
+						parts: [
+							{
+								id: "pa1",
+								partNumber: "PN-A1",
+								description: "Archive Part One",
+								quantity: 1,
+							},
+							{
+								id: "pa2",
+								partNumber: "PN-A2",
+								description: "Archive Part Two",
+								quantity: 1,
+							},
+						],
+					}),
+				],
+			};
+
+			renderInquiry();
+
+			// Auto-selected booking shows both parts
+			expect(screen.getByText("Booking Part One")).toBeInTheDocument();
+			expect(screen.getByText("Booking Part Two")).toBeInTheDocument();
+
+			// Selecting multi-part archive search result shows all saved parts
+			const searchInput = screen.getByRole("searchbox", {
+				name: /search bookings by customer name or vin/i,
+			});
+			await user.type(searchInput, "Multi Archive");
+			await user.click(
+				screen.getByRole("button", { name: /Multi Archive Customer/i }),
+			);
+
+			expect(screen.getByText("Archive Part One")).toBeInTheDocument();
+			expect(screen.getByText("Archive Part Two")).toBeInTheDocument();
+		});
+
+		it("scrolls the details panel into view on narrow screens only on explicit selection, not on open", async () => {
+			const user = userEvent.setup({
+				advanceTimers: vi.advanceTimersByTime,
+			});
+			const scrollIntoViewMock = vi.fn();
+			const originalScrollIntoView = Element.prototype.scrollIntoView;
+			Element.prototype.scrollIntoView = scrollIntoViewMock;
+
+			const originalRaf = window.requestAnimationFrame;
+			window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+				cb(0);
+				return 0;
+			}) as typeof window.requestAnimationFrame;
+
+			Object.defineProperty(window, "matchMedia", {
+				writable: true,
+				configurable: true,
+				value: vi.fn().mockImplementation((query: string) => ({
+					matches: query === "(max-width: 1023px)",
+					media: query,
+					onchange: null,
+					addListener: vi.fn(),
+					removeListener: vi.fn(),
+					addEventListener: vi.fn(),
+					removeEventListener: vi.fn(),
+					dispatchEvent: vi.fn(),
+				})),
+			});
+
+			try {
+				queryMocks.rowsByStage = {
+					booking: [
+						row({
+							id: "today-1",
+							vin: "VINTODAY",
+							bookingDate: "2026-09-16",
+							customerName: "Today Auto Selected",
+						}),
+					],
+					archive: [
+						row({
+							id: "arch-scroll",
+							vin: "VINSCROLL",
+							bookingDate: "2024-02-14",
+							customerName: "Narrow Screen Match",
+						}),
+					],
+				};
+
+				renderInquiry();
+
+				// Opening the modal + auto-selecting today's customer must NOT auto-scroll
+				expect(scrollIntoViewMock).not.toHaveBeenCalled();
+
+				const searchInput = screen.getByRole("searchbox", {
+					name: /search bookings by customer name or vin/i,
+				});
+				await user.type(searchInput, "Narrow Screen");
+				await user.click(
+					screen.getByRole("button", { name: /Narrow Screen Match/i }),
+				);
+
+				expect(scrollIntoViewMock).toHaveBeenCalledTimes(1);
+				expect(scrollIntoViewMock).toHaveBeenCalledWith({
+					behavior: "smooth",
+					block: "start",
+				});
+				const scrolledElement = scrollIntoViewMock.mock.instances[0];
+				expect(scrolledElement).toBeInstanceOf(HTMLElement);
+				expect(
+					within(scrolledElement as HTMLElement).getByRole("heading", {
+						name: "Narrow Screen Match",
+					}),
+				).toBeInTheDocument();
+			} finally {
+				Element.prototype.scrollIntoView = originalScrollIntoView;
+				window.requestAnimationFrame = originalRaf;
+			}
+		});
+
+		it("preserves Archived and Deleted badges in Customers list after clearing search, including blank-VIN mixed days", async () => {
+			const user = userEvent.setup({
+				advanceTimers: vi.advanceTimersByTime,
+			});
+			queryMocks.rowsByStage = {
+				booking: [
+					row({
+						id: "blank-active",
+						vin: "",
+						bookingDate: "2024-07-20",
+						customerName: "Blank VIN Active",
+					}),
+				],
+				archive: [
+					row({
+						id: "blank-archived",
+						vin: "",
+						bookingDate: "2024-07-20",
+						customerName: "Blank VIN Archived",
+					}),
+				],
+				deleted: [
+					deletedRow({
+						id: "blank-deleted:0",
+						originalRecordId: "blank-deleted",
+						vin: "",
+						bookingDate: "2024-07-20",
+						customerName: "Blank VIN Deleted",
+					}),
+				],
+			};
+
+			renderInquiry();
+
+			const searchInput = screen.getByRole("searchbox", {
+				name: /search bookings by customer name or vin/i,
+			});
+			await user.type(searchInput, "Blank VIN Archived");
+			await user.click(
+				screen.getByRole("button", { name: /Blank VIN Archived/i }),
+			);
+
+			// Clear search to return to the Customers list for 2024-07-20
+			await user.clear(searchInput);
+			expect(
+				screen.getByRole("heading", { name: /customers/i }),
+			).toBeInTheDocument();
+
+			const activeButton = screen.getByRole("button", {
+				name: /Blank VIN Active/i,
+			});
+			const archivedButton = screen.getByRole("button", {
+				name: /Blank VIN Archived/i,
+			});
+			const deletedButton = screen.getByRole("button", {
+				name: /Blank VIN Deleted/i,
+			});
+
+			expect(within(activeButton).queryByText("Archived")).toBeNull();
+			expect(within(activeButton).queryByText("Deleted")).toBeNull();
+			expect(within(archivedButton).getByText("Archived")).toBeInTheDocument();
+			expect(within(deletedButton).getByText("Deleted")).toBeInTheDocument();
 		});
 	});
 });
