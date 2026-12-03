@@ -526,6 +526,33 @@ describe("Booking Inquiry (integration)", () => {
 	});
 
 	describe("global visit search", () => {
+		it("does not auto-focus the search input on open and focuses it only when clicked", async () => {
+			const user = userEvent.setup({
+				advanceTimers: vi.advanceTimersByTime,
+			});
+			queryMocks.rowsByStage = {
+				booking: [
+					row({
+						id: "today-1",
+						vin: "VINTODAY",
+						bookingDate: "2026-09-16",
+						customerName: "Today Customer",
+						description: "Today bumper",
+					}),
+				],
+			};
+
+			renderInquiry();
+
+			const searchInput = screen.getByRole("searchbox", {
+				name: /search bookings by customer name or vin/i,
+			});
+			expect(searchInput).not.toHaveFocus();
+
+			await user.click(searchInput);
+			expect(searchInput).toHaveFocus();
+		});
+
 		it("searches partial name and VIN without moving current date or details until selected, then opens November 16, 2023", async () => {
 			const user = userEvent.setup({
 				advanceTimers: vi.advanceTimersByTime,
