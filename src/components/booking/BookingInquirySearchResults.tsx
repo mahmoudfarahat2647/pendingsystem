@@ -56,9 +56,9 @@ export const BookingInquirySearchResults = ({
 										aria-current={isSelected ? "true" : undefined}
 										onClick={() => onSelectResult(result.visitKey)}
 										className={cn(
-											"w-full text-left p-3 rounded-lg border transition-all duration-200 flex flex-col gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+											"w-full text-left p-3 rounded-lg border transition-all duration-200 flex flex-col gap-1.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/50",
 											isSelected
-												? "bg-renault-yellow/10 border-renault-yellow ring-1 ring-renault-yellow text-foreground"
+												? "bg-renault-yellow/10 border-renault-yellow/75 text-foreground"
 												: "border-black/10 dark:border-white/10 hover:border-black/20 dark:hover:border-white/20 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] text-foreground/90 hover:text-foreground",
 										)}
 									>

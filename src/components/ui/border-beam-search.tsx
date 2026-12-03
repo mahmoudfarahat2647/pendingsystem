@@ -171,7 +171,7 @@ export const BorderBeamSearch = React.forwardRef<
 				<div
 					data-reduced-motion={prefersReducedMotion ? "true" : undefined}
 					className={cn(
-						"w-full rounded-[64px] transition-shadow focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background",
+						"w-full rounded-[64px] transition-shadow focus-within:ring-1 focus-within:ring-ring/45",
 						disabled && "cursor-not-allowed",
 					)}
 				>
@@ -214,7 +214,7 @@ export const BorderBeamSearch = React.forwardRef<
 										disabled={disabled}
 										aria-label={clearLabel}
 										onClick={handleClear}
-										className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[var(--border-beam-muted-foreground)] transition-colors hover:text-[var(--border-beam-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-beam-foreground)] disabled:pointer-events-none disabled:opacity-40"
+										className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[var(--border-beam-muted-foreground)] transition-colors hover:text-[var(--border-beam-foreground)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-beam-foreground)]/60 disabled:pointer-events-none disabled:opacity-40"
 									>
 										<X aria-hidden="true" className="size-4" />
 									</button>
