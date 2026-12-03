@@ -214,7 +214,7 @@ export const BorderBeamSearch = React.forwardRef<
 										disabled={disabled}
 										aria-label={clearLabel}
 										onClick={handleClear}
-										className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[var(--border-beam-muted-foreground)] transition-colors hover:text-[var(--border-beam-foreground)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-beam-foreground)]/60 disabled:pointer-events-none disabled:opacity-40"
+										className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[var(--border-beam-muted-foreground)] transition-colors hover:text-[var(--border-beam-foreground)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[color-mix(in_srgb,var(--border-beam-foreground)_60%,transparent)] disabled:pointer-events-none disabled:opacity-40"
 									>
 										<X aria-hidden="true" className="size-4" />
 									</button>

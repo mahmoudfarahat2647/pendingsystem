@@ -46,7 +46,7 @@ export const BookingInquirySearchResults = ({
 						No bookings match your search.
 					</output>
 				) : (
-					<ul className="flex flex-col gap-2">
+					<ul className="flex flex-col gap-2 p-0.5">
 						{results.map((result) => {
 							const isSelected = selectedVisitKey === result.visitKey;
 							return (
