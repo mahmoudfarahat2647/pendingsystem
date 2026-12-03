@@ -127,6 +127,12 @@ export const BookingInquiryModal = ({
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent
 				hideClose={true}
+				onOpenAutoFocus={(event) => {
+					event.preventDefault();
+					if (event.currentTarget instanceof HTMLElement) {
+						event.currentTarget.focus({ preventScroll: true });
+					}
+				}}
 				onEscapeKeyDown={(event) => {
 					if (
 						searchQuery.length > 0 &&
@@ -137,7 +143,7 @@ export const BookingInquiryModal = ({
 						searchInputRef.current?.focus();
 					}
 				}}
-				className="bg-white dark:bg-[#1c1c1e] text-gray-700 dark:text-gray-300 border-black/10 dark:border-white/5 p-0 gap-0 overflow-hidden flex h-[min(620px,85dvh)] max-h-[85dvh] rounded-2xl sm:rounded-2xl shadow-2xl font-sans w-[min(95vw,640px)] lg:w-fit max-w-[95vw]"
+				className="bg-white dark:bg-[#1c1c1e] text-gray-700 dark:text-gray-300 border-black/10 dark:border-white/5 p-0 gap-0 overflow-hidden flex h-[min(620px,85dvh)] max-h-[85dvh] rounded-2xl sm:rounded-2xl shadow-2xl font-sans w-[min(95vw,640px)] lg:w-fit max-w-[95vw] focus:outline-none"
 			>
 				<DialogHeader className="sr-only">
 					<DialogTitle>Booking Inquiry</DialogTitle>
