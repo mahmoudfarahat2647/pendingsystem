@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, Loader2 } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -85,22 +85,34 @@ export const BookingInquiryModal = ({
 		() => new Set(activeCustomerHistoryDates),
 		[activeCustomerHistoryDates],
 	);
+	const searchInputRef = useRef<HTMLInputElement | null>(null);
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent
 				hideClose={true}
-				className="bg-white dark:bg-[#1c1c1e] text-gray-700 dark:text-gray-300 border-black/10 dark:border-white/5 p-0 gap-0 overflow-hidden flex h-[min(620px,85dvh)] max-h-[85dvh] rounded-2xl sm:rounded-2xl shadow-2xl font-sans w-fit max-w-[95vw]"
+				onEscapeKeyDown={(event) => {
+					if (
+						searchQuery.length > 0 &&
+						document.activeElement === searchInputRef.current
+					) {
+						event.preventDefault();
+						setSearchQuery("");
+						searchInputRef.current?.focus();
+					}
+				}}
+				className="bg-white dark:bg-[#1c1c1e] text-gray-700 dark:text-gray-300 border-black/10 dark:border-white/5 p-0 gap-0 overflow-hidden flex h-[min(620px,85dvh)] max-h-[85dvh] rounded-2xl sm:rounded-2xl shadow-2xl font-sans w-[min(95vw,640px)] lg:w-fit max-w-[95vw]"
 			>
 				<DialogHeader className="sr-only">
 					<DialogTitle>Booking Inquiry</DialogTitle>
 				</DialogHeader>
 
-				<div className="flex-1 flex min-w-0 min-h-0 overflow-x-auto">
+				<div className="flex-1 flex flex-col lg:flex-row min-w-0 min-h-0 overflow-y-auto lg:overflow-y-hidden lg:overflow-x-auto overscroll-contain [scrollbar-gutter:stable]">
 					{/* Column 1: Search & Calendar */}
-					<div className="w-[400px] shrink-0 min-h-0 flex flex-col bg-white dark:bg-[#1c1c1e] border-r border-black/10 dark:border-white/5">
-						<div className="shrink-0 px-8 pt-8 pb-4">
+					<div className="w-full lg:w-[400px] shrink-0 lg:min-h-0 flex flex-col bg-white dark:bg-[#1c1c1e] border-b lg:border-b-0 lg:border-r border-black/10 dark:border-white/5">
+						<div className="shrink-0 pl-4 pr-14 pt-6 pb-3 sm:pl-8 sm:pr-14 sm:pt-8 sm:pb-4 lg:px-8">
 							<BookingInquirySearchField
+								ref={searchInputRef}
 								value={searchQuery}
 								onChange={setSearchQuery}
 								onClear={() => setSearchQuery("")}
@@ -108,7 +120,7 @@ export const BookingInquiryModal = ({
 							/>
 						</div>
 
-						<div className="flex-1 min-h-0 flex flex-col overflow-y-auto overscroll-contain pl-8 pr-6 pb-8 [scrollbar-gutter:stable]">
+						<div className="flex-1 min-h-0 flex flex-col lg:overflow-y-auto overscroll-contain pl-4 pr-3 pb-6 sm:pl-8 sm:pr-6 sm:pb-8 [scrollbar-gutter:stable]">
 							{isLoadingBookings ? (
 								<div className="flex-1 flex flex-col items-center justify-center gap-3 text-muted-foreground">
 									<Loader2 className="size-6 animate-spin" aria-hidden="true" />
@@ -160,7 +172,7 @@ export const BookingInquiryModal = ({
 					</div>
 
 					{/* Column 2: Search Results or Customers booked on the selected day */}
-					<div className="w-[280px] min-w-[220px] min-h-0 bg-white dark:bg-[#1c1c1e] border-r border-black/10 dark:border-white/5 flex flex-col">
+					<div className="w-full lg:w-[280px] lg:min-w-[220px] shrink-0 lg:shrink min-h-0 bg-white dark:bg-[#1c1c1e] border-b lg:border-b-0 lg:border-r border-black/10 dark:border-white/5 flex flex-col">
 						{isLoadingBookings || isUnavailable ? (
 							<div className="flex-1 p-6 text-xs text-muted-foreground italic">
 								{isLoadingBookings ? "Loading…" : "Unavailable"}
@@ -183,7 +195,7 @@ export const BookingInquiryModal = ({
 					</div>
 
 					{/* Column 3: Details of the selected customer */}
-					<div className="w-[320px] shrink-0 min-h-0 bg-white dark:bg-[#1c1c1e] flex flex-col">
+					<div className="w-full lg:w-[320px] shrink-0 min-h-0 bg-white dark:bg-[#1c1c1e] flex flex-col">
 						<BookingSidebarHeader
 							selectedRows={[]}
 							preBookingStatus=""
@@ -194,7 +206,7 @@ export const BookingInquiryModal = ({
 							onClose={() => onOpenChange(false)}
 						/>
 
-						<div className="flex-1 min-h-0 flex flex-col overflow-y-auto overscroll-contain custom-scrollbar">
+						<div className="flex-1 min-h-0 flex flex-col lg:overflow-y-auto overscroll-contain custom-scrollbar">
 							<BookingSidebarDetails
 								activeBookingRep={activeBookingRep}
 								selectedRows={[]}

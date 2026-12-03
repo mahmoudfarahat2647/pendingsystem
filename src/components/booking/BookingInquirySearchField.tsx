@@ -29,6 +29,7 @@ export const BookingInquirySearchField = React.forwardRef<
 		if (event.key === "Escape" && value.length > 0 && !disabled) {
 			event.preventDefault();
 			event.stopPropagation();
+			event.nativeEvent.stopImmediatePropagation();
 			onClear();
 		}
 	};

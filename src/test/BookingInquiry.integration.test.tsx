@@ -1,7 +1,6 @@
 import "@testing-library/jest-dom";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingCalendarGrid } from "@/components/booking/BookingCalendarGrid";
 import { BookingSidebarCustomerList } from "@/components/booking/BookingSidebarCustomerList";
@@ -105,18 +104,6 @@ const setStages = (
 	queryMocks.stateByStage = { booking, archive, deleted };
 };
 
-vi.mock("@/components/ui/dialog", () => ({
-	Dialog: ({ open, children }: { open: boolean; children: ReactNode }) =>
-		open ? <div data-testid="inquiry-dialog">{children}</div> : null,
-	DialogContent: ({ children }: { children: ReactNode }) => (
-		<div>{children}</div>
-	),
-	DialogHeader: ({ children }: { children: ReactNode }) => (
-		<div>{children}</div>
-	),
-	DialogTitle: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}));
-
 const row = (
 	over: Partial<PendingRow> & { id: string; vin: string; bookingDate: string },
 ): PendingRow =>
@@ -140,8 +127,8 @@ const deletedRow = (
 		...over,
 	}) as DeletedBookingHistoryRow;
 
-const renderInquiry = () =>
-	render(<BookingInquiryModal open={true} onOpenChange={vi.fn()} />);
+const renderInquiry = (onOpenChange = vi.fn()) =>
+	render(<BookingInquiryModal open={true} onOpenChange={onOpenChange} />);
 
 /** The 16th is "today" in every test below. */
 const dayCell = (label: RegExp) => screen.getByLabelText(label);
@@ -676,6 +663,7 @@ describe("Booking Inquiry (integration)", () => {
 			const user = userEvent.setup({
 				advanceTimers: vi.advanceTimersByTime,
 			});
+			const onOpenChange = vi.fn();
 			queryMocks.rowsByStage = {
 				booking: [
 					row({
@@ -696,7 +684,7 @@ describe("Booking Inquiry (integration)", () => {
 				],
 			};
 
-			renderInquiry();
+			renderInquiry(onOpenChange);
 
 			const searchInput = screen.getByRole("searchbox", {
 				name: /search bookings by customer name or vin/i,
@@ -730,7 +718,7 @@ describe("Booking Inquiry (integration)", () => {
 			).toBeInTheDocument();
 			expect(screen.getByText("Historical alternator")).toBeInTheDocument();
 
-			// Also clearable via Escape while focused on the non-empty input
+			// Escape on non-empty search clears the query, keeps focus, and does NOT close the Radix dialog
 			await user.type(searchInput, "today");
 			expect(
 				screen.getByRole("heading", { name: /search results/i }),
@@ -741,6 +729,11 @@ describe("Booking Inquiry (integration)", () => {
 			expect(
 				screen.getByRole("heading", { name: /customers/i }),
 			).toBeInTheDocument();
+			expect(onOpenChange).not.toHaveBeenCalledWith(false);
+
+			// Escape when search is already empty closes the dialog normally
+			await user.keyboard("{Escape}");
+			expect(onOpenChange).toHaveBeenCalledWith(false);
 		});
 
 		it("supports manual day clicks, month arrows, Booking History links, and whitespace reset while searching", async () => {
