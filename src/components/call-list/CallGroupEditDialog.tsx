@@ -156,7 +156,7 @@ export function CallGroupEditDialog({
 				</DialogHeader>
 
 				<form onSubmit={onSubmit} className="flex flex-1 min-h-0 flex-col">
-					<div className="flex flex-1 min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain py-3 pr-2 [scrollbar-gutter:stable]">
+					<div className="flex flex-1 min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain py-3 pe-2 [scrollbar-gutter:stable]">
 						<div className="flex flex-col gap-1.5">
 							<Label htmlFor={inputId} className="text-xs font-medium">
 								<LocalizedScope lang={lang}>

@@ -29,6 +29,9 @@ export class CallGroupConflictError extends Error {
 }
 
 function mapCallGroupRow(row: unknown): CallGroup {
+	if (!row || typeof row !== "object") {
+		throw new Error("Invalid call group row");
+	}
 	return CallGroupSchema.parse(mapKeysToCamel(row as Record<string, unknown>));
 }
 

@@ -156,6 +156,8 @@ Protected app routes live under `src/app/(app)/`. Auth pages live under `src/app
 | `/api/app-settings` | Protected | Singleton settings for models, repair systems, requesters |
 | `/api/report-settings` | Protected | Backup/report singleton config |
 | `/api/trigger-backup` | Protected | Dispatch GitHub Actions backup workflow |
+| `/api/call-groups` | Protected | List and create Call List customer groups |
+| `/api/call-groups/[id]` | Protected | Update, reorder, and delete Call List customer groups |
 
 All server-side mutations go through Route Handlers; the codebase does not use `"use server"` Server Actions.
 

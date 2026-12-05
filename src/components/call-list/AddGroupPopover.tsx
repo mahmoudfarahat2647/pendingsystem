@@ -15,6 +15,11 @@ import {
 	PopoverTrigger,
 } from "@/components/ui/popover";
 import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
 	CALL_GROUP_COLORS,
 	CALL_GROUP_NAME_MAX,
 	type CallGroup,
@@ -105,22 +110,30 @@ export function AddGroupPopover({
 
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
-			<PopoverTrigger asChild>
-				<Button
-					type="button"
-					size="sm"
-					variant="outline"
-					disabled={disabled}
-					className="h-7 gap-1.5 rounded-md border-border bg-card px-2.5 text-xs font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
-				>
-					<Plus aria-hidden="true" className="size-3.5" />
+			<Tooltip>
+				<PopoverTrigger asChild>
+					<TooltipTrigger asChild>
+						<Button
+							type="button"
+							size="icon"
+							variant="ghost"
+							aria-label={t("callGroups.addGroup")}
+							disabled={disabled}
+							className="size-8 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+						>
+							<Plus aria-hidden="true" className="size-4" />
+						</Button>
+					</TooltipTrigger>
+				</PopoverTrigger>
+				<TooltipContent>
 					<LocalizedScope lang={lang}>
 						{t("callGroups.addGroup")}
 					</LocalizedScope>
-				</Button>
-			</PopoverTrigger>
+				</TooltipContent>
+			</Tooltip>
 			<PopoverContent
 				dir={dir}
+				side="bottom"
 				align="start"
 				aria-describedby={descriptionId}
 				className="w-72 max-h-[85dvh] flex flex-col overflow-hidden p-0 bg-popover text-popover-foreground border-border shadow-md"
@@ -142,7 +155,7 @@ export function AddGroupPopover({
 				</div>
 
 				<form onSubmit={onSubmit} className="flex flex-1 min-h-0 flex-col">
-					<div className="flex flex-1 min-h-0 flex-col gap-3.5 overflow-y-auto overscroll-contain px-3.5 py-3 pr-2 [scrollbar-gutter:stable]">
+					<div className="flex flex-1 min-h-0 flex-col gap-3.5 overflow-y-auto overscroll-contain px-3.5 py-3 pe-2 [scrollbar-gutter:stable]">
 						<div className="flex flex-col gap-1.5">
 							<Label htmlFor={inputId} className="text-xs font-medium">
 								<LocalizedScope lang={lang}>

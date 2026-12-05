@@ -4,7 +4,6 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { toast } from "sonner";
 import type { CallGroup } from "@/domain/call-groups/callGroups";
 import { CALL_GROUPS_QUERY_KEY, getOrdersQueryKey } from "@/lib/queryClient";
 import type {
@@ -153,7 +152,11 @@ export function useDeleteCallGroupMutation() {
 		mutationKey: [...CALL_GROUPS_MUTATION_KEY, "delete"],
 		mutationFn: (id: string) => callGroupService.remove(id),
 		onMutate: async (id) => {
-			await queryClient.cancelQueries({ queryKey: CALL_GROUPS_QUERY_KEY });
+			await Promise.all([
+				queryClient.cancelQueries({ queryKey: CALL_GROUPS_QUERY_KEY }),
+				queryClient.cancelQueries({ queryKey: getOrdersQueryKey("call") }),
+				queryClient.cancelQueries({ queryKey: getOrdersQueryKey("freeze") }),
+			]);
 			const previousGroups = queryClient.getQueryData<CallGroup[]>(
 				CALL_GROUPS_QUERY_KEY,
 			);
@@ -191,7 +194,7 @@ export function useDeleteCallGroupMutation() {
 
 			return { previousGroups, previousCallOrders, previousFreezeOrders };
 		},
-		onError: (error, _id, context) => {
+		onError: (_error, _id, context) => {
 			if (context?.previousGroups) {
 				queryClient.setQueryData(CALL_GROUPS_QUERY_KEY, context.previousGroups);
 			}
@@ -207,9 +210,6 @@ export function useDeleteCallGroupMutation() {
 					context.previousFreezeOrders,
 				);
 			}
-			toast.error(
-				error instanceof Error ? error.message : "Failed to delete group",
-			);
 		},
 		onSettled: () => {
 			if (

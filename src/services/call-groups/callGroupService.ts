@@ -1,8 +1,10 @@
 import type { CallGroup } from "@/domain/call-groups/callGroups";
-import type {
-	CreateCallGroupInput,
-	UpdateCallGroupInput,
-	UpdateCallGroupResponse,
+import {
+	CallGroupSchema,
+	type CreateCallGroupInput,
+	type UpdateCallGroupInput,
+	type UpdateCallGroupResponse,
+	UpdateCallGroupResponseSchema,
 } from "@/schemas/callGroup.schema";
 
 /** Browser-side client for authenticated `/api/call-groups` routes (issue #364). */
@@ -29,7 +31,7 @@ export const callGroupService = {
 	async list(): Promise<CallGroup[]> {
 		const response = await fetch("/api/call-groups");
 		if (!response.ok) throw await readError(response);
-		return (await response.json()) as CallGroup[];
+		return CallGroupSchema.array().parse(await response.json());
 	},
 
 	async create(input: CreateCallGroupInput): Promise<CallGroup> {
@@ -39,7 +41,7 @@ export const callGroupService = {
 			body: JSON.stringify(input),
 		});
 		if (!response.ok) throw await readError(response);
-		return (await response.json()) as CallGroup;
+		return CallGroupSchema.parse(await response.json());
 	},
 
 	async update(
@@ -52,7 +54,7 @@ export const callGroupService = {
 			body: JSON.stringify(patch),
 		});
 		if (!response.ok) throw await readError(response);
-		return (await response.json()) as UpdateCallGroupResponse;
+		return UpdateCallGroupResponseSchema.parse(await response.json());
 	},
 
 	async remove(id: string): Promise<void> {

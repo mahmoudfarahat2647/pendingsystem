@@ -89,11 +89,6 @@ export function createCallListPostSortRows(
 	validGroupIds: ReadonlySet<string>,
 ): (params: PostSortRowsParams<CallListGridRow>) => void {
 	const sortedGroups = sortCallGroups(groups);
-	const groupRank = new Map<string, number>();
-	sortedGroups.forEach((group, index) => {
-		groupRank.set(group.id, index);
-	});
-	groupRank.set(UNGROUPED_GROUP_KEY, sortedGroups.length);
 
 	return (params: PostSortRowsParams<CallListGridRow>) => {
 		if (sortedGroups.length === 0) return;
@@ -199,6 +194,38 @@ export function enhanceCallListColumnsForGroups(
 					includeBlanksInGreaterThan: true,
 					includeBlanksInLessThan: true,
 					includeBlanksInRange: true,
+					filterOptions: existingNumberParams.filterOptions ?? [
+						"equals",
+						"notEqual",
+						"lessThan",
+						"lessThanOrEqual",
+						"greaterThan",
+						"greaterThanOrEqual",
+						"inRange",
+						{
+							displayKey: "blankRows",
+							displayName: "Blank",
+							numberOfInputs: 0,
+							predicate: (_filterValues, cellValue) =>
+								cellValue === null ||
+								cellValue === undefined ||
+								(typeof cellValue === "string" && cellValue.trim() === ""),
+						},
+						{
+							displayKey: "nonBlankRows",
+							displayName: "Not blank",
+							numberOfInputs: 0,
+							predicate: (_filterValues, cellValue) => {
+								if (cellValue === null || cellValue === undefined) {
+									// Header nodes have null quantity; always pass them through
+									return true;
+								}
+								return (
+									typeof cellValue !== "string" || cellValue.trim().length > 0
+								);
+							},
+						},
+					],
 				} satisfies INumberFilterParams,
 			};
 		} else if (typedCol.filter !== false && typedCol.field) {
@@ -226,6 +253,53 @@ export function enhanceCallListColumnsForGroups(
 				},
 				filterParams: {
 					...existingFilterParams,
+					filterOptions: existingFilterParams.filterOptions ?? [
+						"contains",
+						"notContains",
+						"equals",
+						"notEqual",
+						"startsWith",
+						"endsWith",
+						{
+							displayKey: "blankRows",
+							displayName: "Blank",
+							numberOfInputs: 0,
+							predicate: (_filterValues, cellValue) => {
+								if (
+									typeof cellValue === "string" &&
+									cellValue.toLowerCase() ===
+										CALL_GROUP_HEADER_FILTER_SENTINEL.toLowerCase()
+								) {
+									return true;
+								}
+								return (
+									cellValue === null ||
+									cellValue === undefined ||
+									(typeof cellValue === "string" && cellValue.trim() === "")
+								);
+							},
+						},
+						{
+							displayKey: "nonBlankRows",
+							displayName: "Not blank",
+							numberOfInputs: 0,
+							predicate: (_filterValues, cellValue) => {
+								if (
+									typeof cellValue === "string" &&
+									cellValue.toLowerCase() ===
+										CALL_GROUP_HEADER_FILTER_SENTINEL.toLowerCase()
+								) {
+									return true;
+								}
+								if (cellValue === null || cellValue === undefined) {
+									return false;
+								}
+								return (
+									typeof cellValue !== "string" || cellValue.trim().length > 0
+								);
+							},
+						},
+					],
 					textMatcher: (params: TextMatcherParams) => {
 						const rawVal =
 							params.value === null || params.value === undefined
@@ -282,7 +356,13 @@ export function resolveGridDropTargetGroupId(
 	gridApi: GridApi | null,
 	overIndex: number,
 	validGroupIds: ReadonlySet<string>,
+	overData?: CallListGridRow,
 ): string | null | undefined {
+	if (overData) {
+		return isCallGroupHeaderRow(overData)
+			? overData.groupId
+			: resolveRowGroupId(overData, validGroupIds);
+	}
 	if (!gridApi) return undefined;
 	try {
 		if (gridApi.isDestroyed()) return undefined;

@@ -40,7 +40,9 @@ function writeCollapsedToStorage(keys: ReadonlySet<string>): void {
  * Hydration-safe per-browser collapse state for Call List groups.
  * Automatically prunes deleted group IDs whenever `groups` updates.
  */
-export function useCollapsedCallGroups(groups: readonly CallGroup[]) {
+export function useCollapsedCallGroups(
+	groups: readonly CallGroup[] | undefined,
+) {
 	const [collapsedGroupKeys, setCollapsedGroupKeys] = useState<Set<string>>(
 		() => new Set(),
 	);
@@ -57,7 +59,7 @@ export function useCollapsedCallGroups(groups: readonly CallGroup[]) {
 
 	// Prune deleted custom group IDs once groups load.
 	useEffect(() => {
-		if (!hydratedRef.current) return;
+		if (!hydratedRef.current || !groups) return;
 		const validIds = new Set(groups.map((g) => g.id));
 		const current = collapsedGroupKeysRef.current;
 		let changed = false;

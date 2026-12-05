@@ -338,7 +338,6 @@ export const en = {
 		addGroup: "Add Group",
 		addGroupTitle: "New Customer Group",
 		addGroupDescription: "Create a group to organize Call List rows.",
-		editGroupTitle: "Edit Group",
 		editGroupDescription: "Update the group name or color badge.",
 		groupNameLabel: "Group name",
 		groupNamePlaceholder: "e.g. Urgent Follow-up",
@@ -360,6 +359,8 @@ export const en = {
 		deleteConfirmDescription:
 			"{count} customer row(s) in this group will move to Ungrouped. No customer records will be deleted.",
 		deleteConfirmButton: "Delete Group",
+		deleteBlockedByDraft:
+			"Save or discard unsaved changes before deleting a group",
 		nameRequired: "Group name is required",
 		nameTooLong: "Group name must be 40 characters or fewer",
 		nameDuplicate: "A group with this name already exists",

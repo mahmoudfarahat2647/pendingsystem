@@ -40,6 +40,10 @@ describe("callGroup schemas", () => {
 		).toBe(false);
 		expect(UpdateCallGroupSchema.safeParse({}).success).toBe(false);
 		expect(
+			UpdateCallGroupSchema.safeParse({ direction: "up", name: "Renamed" })
+				.success,
+		).toBe(false);
+		expect(
 			CreateCallGroupSchema.parse({ name: "  Priority  ", color: "amber" }),
 		).toEqual({ name: "Priority", color: "amber" });
 	});

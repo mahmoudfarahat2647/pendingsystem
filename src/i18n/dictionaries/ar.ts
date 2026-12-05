@@ -335,7 +335,6 @@ export const ar: Dictionary = {
 		addGroup: "إضافة مجموعة",
 		addGroupTitle: "مجموعة عملاء جديدة",
 		addGroupDescription: "أنشئ مجموعة لتنظيم صفوف قائمة الاتصال.",
-		editGroupTitle: "تعديل المجموعة",
 		editGroupDescription: "حدّث اسم المجموعة أو لونها المميز.",
 		groupNameLabel: "اسم المجموعة",
 		groupNamePlaceholder: "مثال: متابعة عاجلة",
@@ -357,6 +356,8 @@ export const ar: Dictionary = {
 		deleteConfirmDescription:
 			"سيتم نقل {count} صف إلى غير مصنف ولن يتم حذف أي سجل عميل.",
 		deleteConfirmButton: "حذف المجموعة",
+		deleteBlockedByDraft:
+			"احفظ التغييرات غير المحفوظة أو تجاهلها قبل حذف المجموعة",
 		nameRequired: "اسم المجموعة مطلوب",
 		nameTooLong: "يجب ألا يتجاوز اسم المجموعة 40 حرفًا",
 		nameDuplicate: "توجد مجموعة بهذا الاسم بالفعل",

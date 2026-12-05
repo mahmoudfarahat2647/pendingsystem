@@ -319,16 +319,5 @@ export function resolveDropTargetGroupId(
 			: Math.min(overIndex, displayedItems.length - 1);
 
 	const directItem = displayedItems[clampedIndex];
-	if (directItem) {
-		return directItem.groupId;
-	}
-
-	for (let i = clampedIndex; i >= 0; i -= 1) {
-		const item = displayedItems[i];
-		if (item?.isGroupHeader) {
-			return item.groupId;
-		}
-	}
-
-	return undefined;
+	return directItem ? directItem.groupId : undefined;
 }

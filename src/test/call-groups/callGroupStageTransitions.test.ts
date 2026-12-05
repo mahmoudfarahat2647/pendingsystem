@@ -1,4 +1,7 @@
+import { renderHook } from "@testing-library/react";
+import type { GridApi, IRowNode } from "ag-grid-community";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { usePendingSearchSelection } from "@/hooks/usePendingSearchSelection";
 import { buildArchivePayload } from "@/lib/archivePayloadBuilder";
 import {
 	buildBookingCommands,
@@ -232,5 +235,57 @@ describe("Draft Session callGroupId undo/redo", () => {
 				.getWorkingRows("call")
 				?.map((r) => r.callGroupId),
 		).toEqual([GROUP_UUID, GROUP_UUID]);
+	});
+});
+
+describe("usePendingSearchSelection multi-group expansion wait", () => {
+	it("waits until all requested IDs are present in the grid before clearing pendingSearchSelection", () => {
+		const row1 = makeCallRow({ id: "r1" });
+		const row2 = makeCallRow({ id: "r2" });
+		const nodes = new Map<string, IRowNode>([
+			[
+				"r1",
+				{
+					id: "r1",
+					rowIndex: 0,
+					setSelected: vi.fn(),
+				} as unknown as IRowNode,
+			],
+		]);
+
+		const gridApiRef = {
+			current: {
+				isDestroyed: () => false,
+				deselectAll: vi.fn(),
+				getRowNode: (id: string) => nodes.get(id),
+				paginationGetTotalPages: () => 1,
+				ensureNodeVisible: vi.fn(),
+			} as unknown as GridApi,
+		};
+
+		useAppStore
+			.getState()
+			.setPendingSearchSelection({ stage: "call", ids: ["r1", "r2"] });
+
+		const { rerender } = renderHook(
+			({ rows }: { rows: PendingRow[] }) =>
+				usePendingSearchSelection("call", gridApiRef, rows),
+			{ initialProps: { rows: [row1] } },
+		);
+
+		// Partial match keeps pendingSearchSelection active until collapsed row appears
+		expect(useAppStore.getState().pendingSearchSelection).toEqual({
+			stage: "call",
+			ids: ["r1", "r2"],
+		});
+
+		nodes.set("r2", {
+			id: "r2",
+			rowIndex: 1,
+			setSelected: vi.fn(),
+		} as unknown as IRowNode);
+		rerender({ rows: [row1, row2] });
+
+		expect(useAppStore.getState().pendingSearchSelection).toBeNull();
 	});
 });

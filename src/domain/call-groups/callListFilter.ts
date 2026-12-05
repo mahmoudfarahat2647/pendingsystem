@@ -29,8 +29,9 @@ function matchesTextCondition(
 ): boolean {
 	const type = condition.type;
 	if (!type) return true;
-	if (type === "blank") return isBlankValue(rawValue);
-	if (type === "notBlank") return !isBlankValue(rawValue);
+	if (type === "blank" || type === "blankRows") return isBlankValue(rawValue);
+	if (type === "notBlank" || type === "nonBlankRows")
+		return !isBlankValue(rawValue);
 
 	const filterText =
 		condition.filter === null || condition.filter === undefined
@@ -76,8 +77,9 @@ function matchesNumberCondition(
 ): boolean {
 	const type = condition.type;
 	if (!type) return true;
-	if (type === "blank") return isBlankValue(rawValue);
-	if (type === "notBlank") return !isBlankValue(rawValue);
+	if (type === "blank" || type === "blankRows") return isBlankValue(rawValue);
+	if (type === "notBlank" || type === "nonBlankRows")
+		return !isBlankValue(rawValue);
 
 	const cellNumber = toFiniteNumber(rawValue);
 	const target = toFiniteNumber(condition.filter);
@@ -99,8 +101,8 @@ function matchesNumberCondition(
 			return cellNumber >= target;
 		case "inRange": {
 			const to = toFiniteNumber(condition.filterTo);
-			if (to === null) return cellNumber >= target;
-			return cellNumber >= target && cellNumber <= to;
+			if (to === null) return cellNumber > target;
+			return cellNumber > target && cellNumber < to;
 		}
 		default:
 			return true;

@@ -11,7 +11,7 @@ import {
 	Pencil,
 	Trash2,
 } from "lucide-react";
-import { memo } from "react";
+import { createContext, memo, useContext } from "react";
 import { LocalizedScope } from "@/components/shared/LocalizedScope";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,12 +43,29 @@ export interface CallGroupHeaderRendererExtraParams {
 	isMutationLocked?: boolean;
 }
 
+export interface CallGroupHeaderContextValue {
+	onToggleCollapse: (groupKey: string) => void;
+	onOpenRename: (groupId: string) => void;
+	onOpenChangeColor: (groupId: string) => void;
+	onMoveUp: (groupId: string) => void;
+	onMoveDown: (groupId: string) => void;
+	onRequestDelete: (groupId: string) => void;
+	dragOverGroupKey: string | null;
+	isMutationLocked: boolean;
+}
+
+const CallGroupHeaderContext =
+	createContext<CallGroupHeaderContextValue | null>(null);
+
+export const CallGroupHeaderProvider = CallGroupHeaderContext.Provider;
+
 export type CallGroupHeaderRendererParams =
 	ICellRendererParams<CallListGridRow> & CallGroupHeaderRendererExtraParams;
 
 export const CallGroupHeaderRenderer = memo(function CallGroupHeaderRenderer(
 	params: CallGroupHeaderRendererParams,
 ) {
+	const ctx = useContext(CallGroupHeaderContext);
 	const { t, lang, dir } = useT();
 	const layoutDir = dir === "rtl" ? "rtl" : "ltr";
 	const data = params.data;
@@ -56,9 +73,20 @@ export const CallGroupHeaderRenderer = memo(function CallGroupHeaderRenderer(
 		return null;
 	}
 
+	const onToggleCollapse = ctx?.onToggleCollapse ?? params.onToggleCollapse;
+	const onOpenRename = ctx?.onOpenRename ?? params.onOpenRename;
+	const onOpenChangeColor = ctx?.onOpenChangeColor ?? params.onOpenChangeColor;
+	const onMoveUp = ctx?.onMoveUp ?? params.onMoveUp;
+	const onMoveDown = ctx?.onMoveDown ?? params.onMoveDown;
+	const onRequestDelete = ctx?.onRequestDelete ?? params.onRequestDelete;
+	const dragOverGroupKey = ctx ? ctx.dragOverGroupKey : params.dragOverGroupKey;
+	const isMutationLocked = ctx
+		? ctx.isMutationLocked
+		: Boolean(params.isMutationLocked);
+
 	const headerData: CallGroupHeaderGridRow = data;
 	const style = getCallGroupColorStyle(headerData.color);
-	const isDragTarget = params.dragOverGroupKey === headerData.groupKey;
+	const isDragTarget = dragOverGroupKey === headerData.groupKey;
 	const groupId = headerData.groupId;
 
 	return (
@@ -78,7 +106,7 @@ export const CallGroupHeaderRenderer = memo(function CallGroupHeaderRenderer(
 				aria-label={`${t("callGroups.toggleGroupAria")}: ${headerData.name}`}
 				onClick={(e) => {
 					e.stopPropagation();
-					params.onToggleCollapse?.(headerData.groupKey);
+					onToggleCollapse?.(headerData.groupKey);
 				}}
 				className="flex min-w-0 flex-1 items-center gap-2 py-1 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
 			>
@@ -126,7 +154,7 @@ export const CallGroupHeaderRenderer = memo(function CallGroupHeaderRenderer(
 							size="icon"
 							variant="ghost"
 							aria-label={`${t("callGroups.groupActionsAria")}: ${headerData.name}`}
-							disabled={Boolean(params.isMutationLocked)}
+							disabled={isMutationLocked}
 							onClick={(e) => e.stopPropagation()}
 							className="size-7 shrink-0 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
 						>
@@ -140,7 +168,7 @@ export const CallGroupHeaderRenderer = memo(function CallGroupHeaderRenderer(
 					>
 						<DropdownMenuGroup>
 							<DropdownMenuItem
-								onClick={() => params.onOpenRename?.(groupId)}
+								onClick={() => onOpenRename?.(groupId)}
 								className="gap-2 text-xs cursor-pointer"
 							>
 								<Pencil aria-hidden="true" className="size-3.5" />
@@ -149,7 +177,7 @@ export const CallGroupHeaderRenderer = memo(function CallGroupHeaderRenderer(
 								</LocalizedScope>
 							</DropdownMenuItem>
 							<DropdownMenuItem
-								onClick={() => params.onOpenChangeColor?.(groupId)}
+								onClick={() => onOpenChangeColor?.(groupId)}
 								className="gap-2 text-xs cursor-pointer"
 							>
 								<Palette aria-hidden="true" className="size-3.5" />
@@ -164,7 +192,7 @@ export const CallGroupHeaderRenderer = memo(function CallGroupHeaderRenderer(
 						<DropdownMenuGroup>
 							<DropdownMenuItem
 								disabled={!headerData.canMoveUp}
-								onClick={() => params.onMoveUp?.(groupId)}
+								onClick={() => onMoveUp?.(groupId)}
 								className="gap-2 text-xs cursor-pointer"
 							>
 								<ArrowUp aria-hidden="true" className="size-3.5" />
@@ -174,7 +202,7 @@ export const CallGroupHeaderRenderer = memo(function CallGroupHeaderRenderer(
 							</DropdownMenuItem>
 							<DropdownMenuItem
 								disabled={!headerData.canMoveDown}
-								onClick={() => params.onMoveDown?.(groupId)}
+								onClick={() => onMoveDown?.(groupId)}
 								className="gap-2 text-xs cursor-pointer"
 							>
 								<ArrowDown aria-hidden="true" className="size-3.5" />
@@ -188,7 +216,7 @@ export const CallGroupHeaderRenderer = memo(function CallGroupHeaderRenderer(
 
 						<DropdownMenuGroup>
 							<DropdownMenuItem
-								onClick={() => params.onRequestDelete?.(groupId)}
+								onClick={() => onRequestDelete?.(groupId)}
 								className="gap-2 text-xs text-destructive focus:text-destructive focus:bg-destructive/10 cursor-pointer"
 							>
 								<Trash2 aria-hidden="true" className="size-3.5" />

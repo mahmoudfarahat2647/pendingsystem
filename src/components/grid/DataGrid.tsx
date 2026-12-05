@@ -12,6 +12,7 @@ import type {
 	PostSortRowsParams,
 	RowClassRules,
 	RowDataUpdatedEvent,
+	RowDragCancelEvent,
 	RowDragEndEvent,
 	RowDragLeaveEvent,
 	RowDragMoveEvent,
@@ -64,6 +65,7 @@ export interface DataGridProps<T extends { id?: string; vin?: string }> {
 	onRowDragMove?: (event: RowDragMoveEvent<T>) => void;
 	onRowDragEnd?: (event: RowDragEndEvent<T>) => void;
 	onRowDragLeave?: (event: RowDragLeaveEvent<T>) => void;
+	onRowDragCancel?: (event: RowDragCancelEvent<T>) => void;
 	onFilterChanged?: (event: FilterChangedEvent<T>) => void;
 	getRowHeight?: (params: RowHeightParams<T>) => number | undefined;
 }
@@ -94,6 +96,7 @@ function DataGridInner<T extends { id?: string; vin?: string }>({
 	onRowDragMove,
 	onRowDragEnd,
 	onRowDragLeave,
+	onRowDragCancel,
 	onFilterChanged,
 	getRowHeight,
 }: DataGridProps<T>) {
@@ -477,6 +480,8 @@ function DataGridInner<T extends { id?: string; vin?: string }>({
 				onRowDragMove={onRowDragMove}
 				onRowDragEnd={onRowDragEnd}
 				onRowDragLeave={onRowDragLeave}
+				onRowDragCancel={onRowDragCancel}
+				rowDragMultiRow={Boolean(onRowDragEnd)}
 				// State Change tracking for persistence
 				onColumnMoved={handleColumnMoved}
 				onColumnResized={handleLayoutChange}
@@ -591,7 +596,13 @@ function StageGrid<T extends { id?: string; vin?: string }>(
 					},
 				};
 			}),
-		[props.columnDefs, props.stage, relatedVinSummary, openVinSearch],
+		[
+			props.columnDefs,
+			props.stage,
+			props.isNonDataRow,
+			relatedVinSummary,
+			openVinSearch,
+		],
 	);
 
 	return <MemoizedGrid {...props} columnDefs={columns} />;

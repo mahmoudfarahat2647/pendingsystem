@@ -12,14 +12,14 @@ import type {
 } from "ag-grid-community";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { AddGroupPopover } from "@/components/call-list/AddGroupPopover";
 import {
 	CallGroupEditDialog,
 	type CallGroupEditMode,
 } from "@/components/call-list/CallGroupEditDialog";
 import {
+	type CallGroupHeaderContextValue,
+	CallGroupHeaderProvider,
 	CallGroupHeaderRenderer,
-	type CallGroupHeaderRendererExtraParams,
 } from "@/components/call-list/CallGroupHeaderRenderer";
 import { CallListToolbar } from "@/components/call-list/CallListToolbar";
 import {
@@ -74,10 +74,14 @@ import type { PendingRow } from "@/types";
 import { useCallListModals } from "./useCallListModals";
 import { useCallListPageActions } from "./useCallListPageActions";
 
+const EMPTY_CALL_GROUPS: CallGroup[] = [];
+
 export default function CallListPage() {
 	const { t } = useT();
 	const { data: callRowData = [] } = useOrdersQuery("call");
-	const { data: callGroups = [] } = useCallGroupsQuery();
+	const { data: freezeRowData = [] } = useOrdersQuery("freeze");
+	const { data: callGroupsData } = useCallGroupsQuery();
+	const callGroups = callGroupsData ?? EMPTY_CALL_GROUPS;
 	const createCallGroupMutation = useCreateCallGroupMutation();
 	const updateCallGroupMutation = useUpdateCallGroupMutation();
 	const deleteCallGroupMutation = useDeleteCallGroupMutation();
@@ -85,6 +89,7 @@ export default function CallListPage() {
 	// Draft session for undo/redo
 	const {
 		workingRows: draftWorkingRows,
+		dirty: draftDirty,
 		applyCommand,
 		saving: draftSaving,
 	} = useDraftSession("call");
@@ -188,7 +193,7 @@ export default function CallListPage() {
 	);
 
 	const { collapsedGroupKeys, toggleGroup, expandGroupsForRows } =
-		useCollapsedCallGroups(callGroups);
+		useCollapsedCallGroups(callGroupsData);
 
 	const validGroupIds = useMemo(
 		() => new Set(callGroups.map((group) => group.id)),
@@ -230,7 +235,8 @@ export default function CallListPage() {
 	);
 
 	const hasCustomGroups = callGroups.length > 0;
-	const canEditRows = gridEditPermission && !draftSaving;
+	const canEditCells = gridEditPermission && !draftSaving;
+	const canMoveRowsToGroup = !draftSaving;
 
 	// Auto-expand collapsed group when jumping from a Notification
 	useEffect(() => {
@@ -314,14 +320,14 @@ export default function CallListPage() {
 
 	const handleMoveSelectionToGroup = useCallback(
 		(targetGroupId: string | null) => {
-			if (!canEditRows) return;
+			if (!canMoveRowsToGroup) return;
 			const targetGroup = targetGroupId
 				? callGroups.find((group) => group.id === targetGroupId)
 				: undefined;
 			const label = targetGroup?.name ?? t("callGroups.ungrouped");
 			handleMoveRowsToGroup(selectedRowsRef.current, targetGroupId, label);
 		},
-		[canEditRows, callGroups, handleMoveRowsToGroup, t],
+		[canMoveRowsToGroup, callGroups, handleMoveRowsToGroup, t],
 	);
 
 	const handleSelectAllByVinWithExpand = useCallback(() => {
@@ -427,8 +433,12 @@ export default function CallListPage() {
 			try {
 				await deleteCallGroupMutation.mutateAsync(group.id);
 				toast.success(t("callGroups.deletedSuccess", { name: group.name }));
-			} catch {
-				// Error toast handled in mutation onError
+			} catch (error: unknown) {
+				toast.error(
+					error instanceof Error && error.message
+						? error.message
+						: t("callGroups.errorDelete"),
+				);
 			}
 		},
 		[deleteCallGroupMutation, t],
@@ -436,18 +446,33 @@ export default function CallListPage() {
 
 	const handleRequestDeleteGroup = useCallback(
 		(groupId: string) => {
+			if (draftDirty) {
+				toast.warning(t("callGroups.deleteBlockedByDraft"));
+				return;
+			}
 			const group = callGroups.find((g) => g.id === groupId);
 			if (!group) return;
-			const rowCount = effectiveData.filter(
+			const callCount = effectiveData.filter(
 				(row) => row.callGroupId === groupId,
 			).length;
+			const freezeCount = freezeRowData.filter(
+				(row) => row.callGroupId === groupId,
+			).length;
+			const rowCount = callCount + freezeCount;
 			if (rowCount === 0) {
 				void executeDeleteGroup(group);
 				return;
 			}
 			setGroupToDelete({ group, rowCount });
 		},
-		[callGroups, effectiveData, executeDeleteGroup],
+		[
+			draftDirty,
+			callGroups,
+			effectiveData,
+			freezeRowData,
+			executeDeleteGroup,
+			t,
+		],
 	);
 
 	const baseColumns = useMemo(() => {
@@ -463,7 +488,7 @@ export default function CallListPage() {
 		() =>
 			enhanceCallListColumnsForGroups(baseColumns, {
 				hasCustomGroups,
-				canDragRows: canEditRows,
+				canDragRows: canMoveRowsToGroup,
 				getSelectedCount: () => selectedRowsRef.current.length,
 				formatDragText: (count, fallbackName) =>
 					count > 1
@@ -473,7 +498,7 @@ export default function CallListPage() {
 							})
 						: fallbackName,
 			}),
-		[baseColumns, hasCustomGroups, canEditRows, t],
+		[baseColumns, hasCustomGroups, canMoveRowsToGroup, t],
 	);
 
 	const postSortRows = useMemo(
@@ -502,33 +527,32 @@ export default function CallListPage() {
 		[],
 	);
 
-	const fullWidthCellRendererParams =
-		useMemo<CallGroupHeaderRendererExtraParams>(
-			() => ({
-				onToggleCollapse: handleToggleCollapse,
-				onOpenRename: handleOpenRename,
-				onOpenChangeColor: handleOpenChangeColor,
-				onMoveUp: handleMoveUp,
-				onMoveDown: handleMoveDown,
-				onRequestDelete: handleRequestDeleteGroup,
-				dragOverGroupKey,
-				isMutationLocked: draftSaving,
-			}),
-			[
-				handleToggleCollapse,
-				handleOpenRename,
-				handleOpenChangeColor,
-				handleMoveUp,
-				handleMoveDown,
-				handleRequestDeleteGroup,
-				dragOverGroupKey,
-				draftSaving,
-			],
-		);
+	const callGroupHeaderContextValue = useMemo<CallGroupHeaderContextValue>(
+		() => ({
+			onToggleCollapse: handleToggleCollapse,
+			onOpenRename: handleOpenRename,
+			onOpenChangeColor: handleOpenChangeColor,
+			onMoveUp: handleMoveUp,
+			onMoveDown: handleMoveDown,
+			onRequestDelete: handleRequestDeleteGroup,
+			dragOverGroupKey,
+			isMutationLocked: draftSaving,
+		}),
+		[
+			handleToggleCollapse,
+			handleOpenRename,
+			handleOpenChangeColor,
+			handleMoveUp,
+			handleMoveDown,
+			handleRequestDeleteGroup,
+			dragOverGroupKey,
+			draftSaving,
+		],
+	);
 
 	const handleRowDragMove = useCallback(
 		(event: RowDragMoveEvent<CallListGridRow>) => {
-			if (!canEditRows || !hasCustomGroups) return;
+			if (!canMoveRowsToGroup || !hasCustomGroups) return;
 			const draggedData = event.node.data;
 			if (!draggedData || isCallGroupHeaderRow(draggedData)) return;
 
@@ -536,6 +560,7 @@ export default function CallListPage() {
 				event.api,
 				event.overIndex,
 				validGroupIds,
+				event.overNode?.data,
 			);
 			const nextKey =
 				targetGroupId === undefined
@@ -546,7 +571,7 @@ export default function CallListPage() {
 				setDragOverGroupKey(nextKey);
 			}
 		},
-		[canEditRows, hasCustomGroups, validGroupIds],
+		[canMoveRowsToGroup, hasCustomGroups, validGroupIds],
 	);
 
 	const clearDragHighlight = useCallback(() => {
@@ -559,7 +584,7 @@ export default function CallListPage() {
 	const handleRowDragEnd = useCallback(
 		(event: RowDragEndEvent<CallListGridRow>) => {
 			clearDragHighlight();
-			if (!canEditRows || !hasCustomGroups) return;
+			if (!canMoveRowsToGroup || !hasCustomGroups) return;
 			const draggedData = event.node.data;
 			if (!draggedData || isCallGroupHeaderRow(draggedData)) return;
 
@@ -567,6 +592,7 @@ export default function CallListPage() {
 				event.api,
 				event.overIndex,
 				validGroupIds,
+				event.overNode?.data,
 			);
 			if (targetGroupId === undefined) return;
 
@@ -587,7 +613,7 @@ export default function CallListPage() {
 		},
 		[
 			clearDragHighlight,
-			canEditRows,
+			canMoveRowsToGroup,
 			hasCustomGroups,
 			validGroupIds,
 			callGroups,
@@ -658,8 +684,10 @@ export default function CallListPage() {
 				}}
 				onUpdateStatus={handleUpdatePartStatus}
 				callGroups={callGroups}
+				onCreateGroup={(input) => createCallGroupMutation.mutateAsync(input)}
+				isGroupCreateDisabled={draftSaving}
 				onMoveToGroup={handleMoveSelectionToGroup}
-				canEditRows={canEditRows}
+				canEditRows={canMoveRowsToGroup}
 				onSendToBooking={openBooking}
 				onReorder={openReorder}
 				onArchive={() =>
@@ -696,39 +724,31 @@ export default function CallListPage() {
 					setScrollDir((d) => (d === "vertical" ? "horizontal" : "vertical"));
 				}}
 			>
-				<div className="shrink-0 flex items-center justify-between gap-2 border-b border-border bg-card px-3 py-1.5">
-					<AddGroupPopover
-						existingGroups={callGroups}
-						onCreateGroup={(input) =>
-							createCallGroupMutation.mutateAsync(input)
-						}
-						disabled={draftSaving}
-					/>
-				</div>
-
 				<div className="flex-1 min-h-0">
-					<DataGrid<CallListGridRow>
-						rowData={gridRowData}
-						columnDefs={columns}
-						gridStateKey="call-list"
-						stage="call"
-						readOnly={!canEditRows}
-						onSelectionChange={handleSelectionChange}
-						onCellValueChanged={handleCellValueChanged}
-						onGridReady={handleGridReady}
-						onFilterChanged={handleFilterChanged}
-						showFloatingFilters={showFilters}
-						disablePagination={true}
-						isNonDataRow={isNonDataRow}
-						isFullWidthRow={isFullWidthRow}
-						fullWidthCellRenderer={CallGroupHeaderRenderer}
-						fullWidthCellRendererParams={fullWidthCellRendererParams}
-						postSortRows={postSortRows}
-						getRowHeight={getRowHeight}
-						onRowDragMove={handleRowDragMove}
-						onRowDragEnd={handleRowDragEnd}
-						onRowDragLeave={clearDragHighlight}
-					/>
+					<CallGroupHeaderProvider value={callGroupHeaderContextValue}>
+						<DataGrid<CallListGridRow>
+							rowData={gridRowData}
+							columnDefs={columns}
+							gridStateKey="call-list"
+							stage="call"
+							readOnly={!canEditCells}
+							onSelectionChange={handleSelectionChange}
+							onCellValueChanged={handleCellValueChanged}
+							onGridReady={handleGridReady}
+							onFilterChanged={handleFilterChanged}
+							showFloatingFilters={showFilters}
+							disablePagination={true}
+							isNonDataRow={isNonDataRow}
+							isFullWidthRow={isFullWidthRow}
+							fullWidthCellRenderer={CallGroupHeaderRenderer}
+							postSortRows={postSortRows}
+							getRowHeight={getRowHeight}
+							onRowDragMove={handleRowDragMove}
+							onRowDragEnd={handleRowDragEnd}
+							onRowDragLeave={clearDragHighlight}
+							onRowDragCancel={clearDragHighlight}
+						/>
+					</CallGroupHeaderProvider>
 				</div>
 			</div>
 

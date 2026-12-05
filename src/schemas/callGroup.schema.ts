@@ -38,7 +38,15 @@ export const UpdateCallGroupSchema = z
 		direction: z.enum(["up", "down"]).optional(),
 	})
 	.strict()
-	.refine((patch) => Object.keys(patch).length > 0, "Nothing to update");
+	.refine((patch) => Object.keys(patch).length > 0, "Nothing to update")
+	.refine(
+		(patch) =>
+			!(
+				patch.direction !== undefined &&
+				(patch.name !== undefined || patch.color !== undefined)
+			),
+		"Cannot combine reorder with name or color edits",
+	);
 
 export const UpdateCallGroupResponseSchema = z.object({
 	group: CallGroupSchema,
