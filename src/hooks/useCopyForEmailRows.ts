@@ -27,6 +27,9 @@ export function toEmailTableRow(
 const isGridDestroyed = (gridApi: GridApi): boolean =>
 	typeof gridApi.isDestroyed === "function" && gridApi.isDestroyed();
 
+const isDataPendingRow = (data: unknown): data is PendingRow =>
+	typeof data === "object" && data !== null && !("__callGroupHeader" in data);
+
 export function getCopyForEmailRows(
 	selectedRows: readonly PendingRow[],
 	gridApi?: GridApi | null,
@@ -34,14 +37,14 @@ export function getCopyForEmailRows(
 	if (gridApi && !isGridDestroyed(gridApi)) {
 		const rows: EmailTableRow[] = [];
 		gridApi.forEachNodeAfterFilterAndSort((node) => {
-			if (node.data && node.isSelected?.()) {
+			if (isDataPendingRow(node.data) && node.isSelected?.()) {
 				rows.push(toEmailTableRow(node.data));
 			}
 		});
 		return rows;
 	}
 
-	return selectedRows.map(toEmailTableRow);
+	return selectedRows.filter(isDataPendingRow).map(toEmailTableRow);
 }
 
 /**

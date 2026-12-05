@@ -29,5 +29,6 @@ export function buildArchivePayload(
 		archivedAt: new Date().toISOString(),
 		noteHistory,
 		rebookedFromArchive: null,
+		callGroupId: null,
 	};
 }

@@ -75,6 +75,7 @@ The internal stage keys are `orders`, `main`, `call`, `booking`, and `archive`. 
 | `["dashboard-stats"]` | Stage counts for dashboard |
 | `["app_settings"]` | Models, repair systems, requesters |
 | `["report_settings"]` | Backup/report configuration |
+| `["call_groups"]` | Call List customizable customer groups |
 
 ### Validation Layers
 
@@ -288,6 +289,7 @@ Supabase client config flows through `src/lib/env.ts`, `src/lib/supabase.ts`, an
 | --- | --- |
 | `orders` | All operational rows across all five stages |
 | `order_reminders` | Per-row reminder records |
+| `call_groups` | Customizable customer groups for Call List |
 | `report_settings` | Backup/report singleton configuration |
 | `app_settings` | Models, repair systems, requesters singleton |
 | `rate_limits` | DB-backed mobile-order rate limiting |

@@ -31,6 +31,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import type { CallGroup } from "@/domain/call-groups/callGroups";
 import { useColumnLayoutTracker } from "@/hooks/useColumnLayoutTracker";
 import {
 	EMPTY_SELECTED_ROWS,
@@ -39,6 +40,7 @@ import {
 import type { RowValueFilterOption } from "@/lib/rowValueFilter";
 import { cn } from "@/lib/utils";
 import type { PartStatusDef, PendingRow } from "@/types";
+import { MoveToGroupDropdown } from "./MoveToGroupDropdown";
 
 export interface CallListToolbarProps {
 	selectedRows?: PendingRow[];
@@ -61,6 +63,9 @@ export interface CallListToolbarProps {
 	onSelectAllByVin: () => void;
 	isSelectAllByVinDisabled: boolean;
 	gridApi?: GridApi | null;
+	callGroups?: readonly CallGroup[];
+	onMoveToGroup?: (groupId: string | null) => void;
+	canEditRows?: boolean;
 }
 
 export function CallListToolbar({
@@ -84,6 +89,9 @@ export function CallListToolbar({
 	onSelectAllByVin,
 	isSelectAllByVinDisabled,
 	gridApi,
+	callGroups = [],
+	onMoveToGroup,
+	canEditRows = true,
 }: CallListToolbarProps) {
 	const { isDirty, isPositionDirty, saveLayout, saveAsDefault, resetLayout } =
 		useColumnLayoutTracker("call-list");
@@ -191,6 +199,15 @@ export function CallListToolbar({
 					</TooltipTrigger>
 					<TooltipContent>Update Status</TooltipContent>
 				</Tooltip>
+
+				{onMoveToGroup && (
+					<MoveToGroupDropdown
+						groups={callGroups}
+						selectedCount={selectedRows.length}
+						canEditRows={canEditRows}
+						onMoveToGroup={onMoveToGroup}
+					/>
+				)}
 
 				<div className="w-px h-5 bg-black/10 dark:bg-white/10 mx-1" />
 

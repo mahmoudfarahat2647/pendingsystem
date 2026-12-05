@@ -1,8 +1,36 @@
 "use client";
 
-import type { GridApi } from "ag-grid-community";
-import { useEffect, useMemo, useState } from "react";
+import type {
+	CellValueChangedEvent,
+	FilterChangedEvent,
+	FilterModel,
+	GridApi,
+	IsFullWidthRowParams,
+	RowDragEndEvent,
+	RowDragMoveEvent,
+	RowHeightParams,
+} from "ag-grid-community";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { AddGroupPopover } from "@/components/call-list/AddGroupPopover";
+import {
+	CallGroupEditDialog,
+	type CallGroupEditMode,
+} from "@/components/call-list/CallGroupEditDialog";
+import {
+	CallGroupHeaderRenderer,
+	type CallGroupHeaderRendererExtraParams,
+} from "@/components/call-list/CallGroupHeaderRenderer";
 import { CallListToolbar } from "@/components/call-list/CallListToolbar";
+import {
+	type CallListGridRow,
+	createCallListPostSortRows,
+	enhanceCallListColumnsForGroups,
+	exportCallListCsvWithoutGroups,
+	isCallGroupHeaderRow,
+	resolveGridDropTargetGroupId,
+	toCallListGridRows,
+} from "@/components/call-list/callGroupGridAdapter";
 import { DynamicDataGrid as DataGrid } from "@/components/grid";
 import { BookingCalendarModal } from "@/components/shared/BookingCalendarModal";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -11,19 +39,36 @@ import { InfoLabel } from "@/components/shared/InfoLabel";
 import { MoveToMainConfirmDialog } from "@/components/shared/MoveToMainConfirmDialog";
 import { ReorderReasonDialog } from "@/components/shared/ReorderReasonDialog";
 import { RowModals } from "@/components/shared/RowModals";
+import {
+	type CallGroup,
+	countMatchingRowsByGroupKey,
+	projectCallListRows,
+	resolveRowGroupKey,
+	UNGROUPED_GROUP_KEY,
+} from "@/domain/call-groups/callGroups";
+import { filterRowsByAgFilterModel } from "@/domain/call-groups/callListFilter";
 import { filterReservedRows } from "@/domain/order/orderWorkflow";
+import {
+	useCallGroupsQuery,
+	useCreateCallGroupMutation,
+	useDeleteCallGroupMutation,
+	useUpdateCallGroupMutation,
+} from "@/hooks/queries/useCallGroupsQuery";
 import { useOrdersQuery } from "@/hooks/queries/useOrdersQuery";
+import { useCollapsedCallGroups } from "@/hooks/useCollapsedCallGroups";
 import { useDraftSession } from "@/hooks/useDraftSession";
 import { useRowModals } from "@/hooks/useRowModals";
 import { useSelectAllByVin } from "@/hooks/useSelectAllByVin";
 import { useSelectedRowsSync } from "@/hooks/useSelectedRowsSync";
 import { useT } from "@/hooks/useT";
+import { trySelectRowsByVin } from "@/lib/ag-grid-helpers";
 import { printReservationLabels } from "@/lib/printing/reservationLabels";
 import {
 	filterRowsByValues,
 	getRepairSystemValue,
 	getRowValueFilterOptions,
 } from "@/lib/rowValueFilter";
+import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/useStore";
 import type { PendingRow } from "@/types";
 import { useCallListModals } from "./useCallListModals";
@@ -32,6 +77,10 @@ import { useCallListPageActions } from "./useCallListPageActions";
 export default function CallListPage() {
 	const { t } = useT();
 	const { data: callRowData = [] } = useOrdersQuery("call");
+	const { data: callGroups = [] } = useCallGroupsQuery();
+	const createCallGroupMutation = useCreateCallGroupMutation();
+	const updateCallGroupMutation = useUpdateCallGroupMutation();
+	const deleteCallGroupMutation = useDeleteCallGroupMutation();
 
 	// Draft session for undo/redo
 	const {
@@ -54,9 +103,13 @@ export default function CallListPage() {
 	const partStatuses = useAppStore((state) => state.partStatuses);
 	const gridEditPermission = useAppStore((s) => s.gridEditPermission);
 	const moveToMainPermission = useAppStore((s) => s.moveToMainPermission);
+	const highlightedRowId = useAppStore((s) => s.highlightedRowId);
+	const pendingSearchSelection = useAppStore((s) => s.pendingSearchSelection);
 
 	const [gridApi, setGridApi] = useState<GridApi | null>(null);
 	const [selectedRows, setSelectedRows] = useState<PendingRow[]>([]);
+	const selectedRowsRef = useRef<PendingRow[]>([]);
+	selectedRowsRef.current = selectedRows;
 
 	const { onSelectAllByVin, isSelectAllByVinDisabled } = useSelectAllByVin(
 		selectedRows,
@@ -87,6 +140,19 @@ export default function CallListPage() {
 	const [selectedRepairSystems, setSelectedRepairSystems] = useState<string[]>(
 		[],
 	);
+	const [agFilterModel, setAgFilterModel] = useState<FilterModel | null>(null);
+	const [dragOverGroupKey, setDragOverGroupKey] = useState<string | null>(null);
+	const dragOverGroupKeyRef = useRef<string | null>(null);
+	const pendingVinSelectRef = useRef<string | null>(null);
+
+	const [editingGroupState, setEditingGroupState] = useState<{
+		group: CallGroup;
+		mode: CallGroupEditMode;
+	} | null>(null);
+	const [groupToDelete, setGroupToDelete] = useState<{
+		group: CallGroup;
+		rowCount: number;
+	} | null>(null);
 
 	const repairSystemOptions = useMemo(
 		() => getRowValueFilterOptions(effectiveData, getRepairSystemValue),
@@ -121,6 +187,97 @@ export default function CallListPage() {
 		setSelectedRows,
 	);
 
+	const { collapsedGroupKeys, toggleGroup, expandGroupsForRows } =
+		useCollapsedCallGroups(callGroups);
+
+	const validGroupIds = useMemo(
+		() => new Set(callGroups.map((group) => group.id)),
+		[callGroups],
+	);
+
+	const matchingFilteredRows = useMemo(
+		() => filterRowsByAgFilterModel(filteredEffectiveData, agFilterModel),
+		[filteredEffectiveData, agFilterModel],
+	);
+
+	const matchingCountsByGroupKey = useMemo(
+		() => countMatchingRowsByGroupKey(matchingFilteredRows, validGroupIds),
+		[matchingFilteredRows, validGroupIds],
+	);
+
+	const ungroupedLabel = t("callGroups.ungrouped");
+	const projection = useMemo(
+		() =>
+			projectCallListRows({
+				rows: filteredEffectiveData,
+				groups: callGroups,
+				collapsedGroupKeys,
+				matchingCountsByGroupKey,
+				ungroupedLabel,
+			}),
+		[
+			filteredEffectiveData,
+			callGroups,
+			collapsedGroupKeys,
+			matchingCountsByGroupKey,
+			ungroupedLabel,
+		],
+	);
+
+	const gridRowData = useMemo(
+		() => toCallListGridRows(projection),
+		[projection],
+	);
+
+	const hasCustomGroups = callGroups.length > 0;
+	const canEditRows = gridEditPermission && !draftSaving;
+
+	// Auto-expand collapsed group when jumping from a Notification
+	useEffect(() => {
+		if (!highlightedRowId || highlightedRowId.stage !== "call") return;
+		if (callGroups.length === 0) return;
+		const target = effectiveData.find(
+			(row) =>
+				row.id === highlightedRowId.id || row.vin === highlightedRowId.id,
+		);
+		if (target) {
+			expandGroupsForRows([target], validGroupIds);
+		}
+	}, [
+		highlightedRowId,
+		effectiveData,
+		callGroups.length,
+		expandGroupsForRows,
+		validGroupIds,
+	]);
+
+	// Auto-expand collapsed group(s) when navigating from Global Search
+	useEffect(() => {
+		if (!pendingSearchSelection || pendingSearchSelection.stage !== "call") {
+			return;
+		}
+		if (callGroups.length === 0) return;
+		const idSet = new Set(pendingSearchSelection.ids);
+		const targets = effectiveData.filter((row) => idSet.has(row.id));
+		if (targets.length > 0) {
+			expandGroupsForRows(targets, validGroupIds);
+		}
+	}, [
+		pendingSearchSelection,
+		effectiveData,
+		callGroups.length,
+		expandGroupsForRows,
+		validGroupIds,
+	]);
+
+	// Complete deferred VIN selection after expanding collapsed groups
+	useEffect(() => {
+		const vin = pendingVinSelectRef.current;
+		if (!vin || !gridApi) return;
+		pendingVinSelectRef.current = null;
+		trySelectRowsByVin(gridApi, vin);
+	}, [gridRowData, gridApi]);
+
 	const {
 		handleUpdateOrder,
 		handleSendToArchive,
@@ -129,6 +286,7 @@ export default function CallListPage() {
 		handleConfirmReorder,
 		handleConfirmMoveToMain,
 		handleUpdatePartStatus,
+		handleMoveRowsToGroup,
 		handleDelete,
 		handleConfirmDelete,
 	} = useCallListPageActions({
@@ -154,7 +312,145 @@ export default function CallListPage() {
 		saveFreeze,
 	} = useRowModals(handleUpdateOrder, handleSendToArchive, handleSendToFreeze);
 
-	const columns = useMemo(() => {
+	const handleMoveSelectionToGroup = useCallback(
+		(targetGroupId: string | null) => {
+			if (!canEditRows) return;
+			const targetGroup = targetGroupId
+				? callGroups.find((group) => group.id === targetGroupId)
+				: undefined;
+			const label = targetGroup?.name ?? t("callGroups.ungrouped");
+			handleMoveRowsToGroup(selectedRowsRef.current, targetGroupId, label);
+		},
+		[canEditRows, callGroups, handleMoveRowsToGroup, t],
+	);
+
+	const handleSelectAllByVinWithExpand = useCallback(() => {
+		if (selectedRows.length === 0) return;
+		const vin = selectedRows[0]?.vin;
+		if (!vin) return;
+		const matchingRows = filteredEffectiveData.filter((row) => row.vin === vin);
+		const didExpand =
+			hasCustomGroups && expandGroupsForRows(matchingRows, validGroupIds);
+		if (didExpand) {
+			pendingVinSelectRef.current = vin;
+			return;
+		}
+		onSelectAllByVin();
+	}, [
+		selectedRows,
+		filteredEffectiveData,
+		hasCustomGroups,
+		expandGroupsForRows,
+		validGroupIds,
+		onSelectAllByVin,
+	]);
+
+	const handleToggleCollapse = useCallback(
+		(groupKey: string) => {
+			const isCurrentlyCollapsed = collapsedGroupKeys.has(groupKey);
+			if (!isCurrentlyCollapsed) {
+				if (gridApi && !gridApi.isDestroyed?.()) {
+					gridApi.forEachNode((node) => {
+						const data = node.data as CallListGridRow | undefined;
+						if (
+							data &&
+							!isCallGroupHeaderRow(data) &&
+							resolveRowGroupKey(data, validGroupIds) === groupKey &&
+							node.isSelected?.()
+						) {
+							node.setSelected(false);
+						}
+					});
+				}
+				setSelectedRows((prev) =>
+					prev.filter(
+						(row) => resolveRowGroupKey(row, validGroupIds) !== groupKey,
+					),
+				);
+			}
+			toggleGroup(groupKey);
+		},
+		[collapsedGroupKeys, gridApi, validGroupIds, toggleGroup],
+	);
+
+	const handleOpenRename = useCallback(
+		(groupId: string) => {
+			const target = callGroups.find((g) => g.id === groupId);
+			if (target) setEditingGroupState({ group: target, mode: "rename" });
+		},
+		[callGroups],
+	);
+
+	const handleOpenChangeColor = useCallback(
+		(groupId: string) => {
+			const target = callGroups.find((g) => g.id === groupId);
+			if (target) setEditingGroupState({ group: target, mode: "color" });
+		},
+		[callGroups],
+	);
+
+	const handleReorderGroup = useCallback(
+		async (groupId: string, direction: "up" | "down") => {
+			try {
+				await updateCallGroupMutation.mutateAsync({
+					id: groupId,
+					patch: { direction },
+				});
+				toast.success(t("callGroups.reorderedSuccess"));
+			} catch (error: unknown) {
+				toast.error(
+					error instanceof Error && error.message
+						? error.message
+						: t("callGroups.errorReorder"),
+				);
+			}
+		},
+		[updateCallGroupMutation, t],
+	);
+
+	const handleMoveUp = useCallback(
+		(groupId: string) => {
+			void handleReorderGroup(groupId, "up");
+		},
+		[handleReorderGroup],
+	);
+
+	const handleMoveDown = useCallback(
+		(groupId: string) => {
+			void handleReorderGroup(groupId, "down");
+		},
+		[handleReorderGroup],
+	);
+
+	const executeDeleteGroup = useCallback(
+		async (group: CallGroup) => {
+			try {
+				await deleteCallGroupMutation.mutateAsync(group.id);
+				toast.success(t("callGroups.deletedSuccess", { name: group.name }));
+			} catch {
+				// Error toast handled in mutation onError
+			}
+		},
+		[deleteCallGroupMutation, t],
+	);
+
+	const handleRequestDeleteGroup = useCallback(
+		(groupId: string) => {
+			const group = callGroups.find((g) => g.id === groupId);
+			if (!group) return;
+			const rowCount = effectiveData.filter(
+				(row) => row.callGroupId === groupId,
+			).length;
+			if (rowCount === 0) {
+				void executeDeleteGroup(group);
+				return;
+			}
+			setGroupToDelete({ group, rowCount });
+		},
+		[callGroups, effectiveData, executeDeleteGroup],
+	);
+
+	const baseColumns = useMemo(() => {
 		return getCallColumns(
 			partStatuses,
 			handleNoteClick,
@@ -163,8 +459,187 @@ export default function CallListPage() {
 		);
 	}, [partStatuses, handleNoteClick, handleReminderClick, handleAttachClick]);
 
+	const columns = useMemo(
+		() =>
+			enhanceCallListColumnsForGroups(baseColumns, {
+				hasCustomGroups,
+				canDragRows: canEditRows,
+				getSelectedCount: () => selectedRowsRef.current.length,
+				formatDragText: (count, fallbackName) =>
+					count > 1
+						? t("callGroups.draggingRows", {
+								count,
+								name: fallbackName,
+							})
+						: fallbackName,
+			}),
+		[baseColumns, hasCustomGroups, canEditRows, t],
+	);
+
+	const postSortRows = useMemo(
+		() => createCallListPostSortRows(callGroups, validGroupIds),
+		[callGroups, validGroupIds],
+	);
+
+	const isFullWidthRow = useCallback(
+		(params: IsFullWidthRowParams<CallListGridRow>) =>
+			Boolean(params.rowNode.data && isCallGroupHeaderRow(params.rowNode.data)),
+		[],
+	);
+
+	const isNonDataRow = useCallback(
+		(row: unknown) => isCallGroupHeaderRow(row),
+		[],
+	);
+
+	const getRowHeight = useCallback(
+		(params: RowHeightParams<CallListGridRow>) => {
+			if (params.data && isCallGroupHeaderRow(params.data)) {
+				return 40;
+			}
+			return undefined;
+		},
+		[],
+	);
+
+	const fullWidthCellRendererParams =
+		useMemo<CallGroupHeaderRendererExtraParams>(
+			() => ({
+				onToggleCollapse: handleToggleCollapse,
+				onOpenRename: handleOpenRename,
+				onOpenChangeColor: handleOpenChangeColor,
+				onMoveUp: handleMoveUp,
+				onMoveDown: handleMoveDown,
+				onRequestDelete: handleRequestDeleteGroup,
+				dragOverGroupKey,
+				isMutationLocked: draftSaving,
+			}),
+			[
+				handleToggleCollapse,
+				handleOpenRename,
+				handleOpenChangeColor,
+				handleMoveUp,
+				handleMoveDown,
+				handleRequestDeleteGroup,
+				dragOverGroupKey,
+				draftSaving,
+			],
+		);
+
+	const handleRowDragMove = useCallback(
+		(event: RowDragMoveEvent<CallListGridRow>) => {
+			if (!canEditRows || !hasCustomGroups) return;
+			const draggedData = event.node.data;
+			if (!draggedData || isCallGroupHeaderRow(draggedData)) return;
+
+			const targetGroupId = resolveGridDropTargetGroupId(
+				event.api,
+				event.overIndex,
+				validGroupIds,
+			);
+			const nextKey =
+				targetGroupId === undefined
+					? null
+					: (targetGroupId ?? UNGROUPED_GROUP_KEY);
+			if (dragOverGroupKeyRef.current !== nextKey) {
+				dragOverGroupKeyRef.current = nextKey;
+				setDragOverGroupKey(nextKey);
+			}
+		},
+		[canEditRows, hasCustomGroups, validGroupIds],
+	);
+
+	const clearDragHighlight = useCallback(() => {
+		if (dragOverGroupKeyRef.current !== null) {
+			dragOverGroupKeyRef.current = null;
+			setDragOverGroupKey(null);
+		}
+	}, []);
+
+	const handleRowDragEnd = useCallback(
+		(event: RowDragEndEvent<CallListGridRow>) => {
+			clearDragHighlight();
+			if (!canEditRows || !hasCustomGroups) return;
+			const draggedData = event.node.data;
+			if (!draggedData || isCallGroupHeaderRow(draggedData)) return;
+
+			const targetGroupId = resolveGridDropTargetGroupId(
+				event.api,
+				event.overIndex,
+				validGroupIds,
+			);
+			if (targetGroupId === undefined) return;
+
+			const currentSelection = selectedRowsRef.current;
+			const isDraggedRowSelected = currentSelection.some(
+				(row) => row.id === draggedData.id,
+			);
+			const rowsToMove =
+				isDraggedRowSelected && currentSelection.length > 0
+					? currentSelection
+					: [draggedData];
+
+			const targetGroup = targetGroupId
+				? callGroups.find((g) => g.id === targetGroupId)
+				: undefined;
+			const targetLabel = targetGroup?.name ?? t("callGroups.ungrouped");
+			handleMoveRowsToGroup(rowsToMove, targetGroupId, targetLabel);
+		},
+		[
+			clearDragHighlight,
+			canEditRows,
+			hasCustomGroups,
+			validGroupIds,
+			callGroups,
+			handleMoveRowsToGroup,
+			t,
+		],
+	);
+
+	const handleSelectionChange = useCallback((rows: CallListGridRow[]) => {
+		setSelectedRows(
+			rows.filter((row): row is PendingRow => !isCallGroupHeaderRow(row)),
+		);
+	}, []);
+
+	const handleGridReady = useCallback((api: GridApi) => {
+		setGridApi(api);
+		setAgFilterModel(api.getFilterModel());
+	}, []);
+
+	const handleFilterChanged = useCallback(
+		(event: FilterChangedEvent<CallListGridRow>) => {
+			setAgFilterModel(event.api.getFilterModel());
+		},
+		[],
+	);
+
+	const handleCellValueChanged = useCallback(
+		async (params: CellValueChangedEvent<CallListGridRow>) => {
+			if (!params.data || isCallGroupHeaderRow(params.data)) return;
+			if (
+				params.colDef.field === "rDate" &&
+				params.newValue !== params.oldValue
+			) {
+				const v = params.newValue as string;
+				if (!v?.trim() || Number.isNaN(Date.parse(v))) return;
+				await handleUpdateOrder(params.data.id, { rDate: v });
+			} else if (
+				params.colDef.field &&
+				params.colDef.field !== "rDate" &&
+				params.colDef.field !== "status" &&
+				params.newValue !== params.oldValue
+			) {
+				await handleUpdateOrder(params.data.id, {
+					[params.colDef.field]: params.newValue,
+				});
+			}
+		},
+		[handleUpdateOrder],
+	);
+
 	return (
-		<div className="space-y-4 h-full flex flex-col">
+		<div className="flex h-full flex-col gap-4">
 			<InfoLabel data={selectedRows[0] || null} />
 
 			<CallListToolbar
@@ -174,7 +649,7 @@ export default function CallListPage() {
 				repairSystemOptions={repairSystemOptions}
 				selectedRepairSystems={selectedRepairSystems}
 				onRepairSystemsChange={setSelectedRepairSystems}
-				onExtract={() => gridApi?.exportDataAsCsv()}
+				onExtract={() => exportCallListCsvWithoutGroups(gridApi)}
 				onFilterToggle={() => setShowFilters(!showFilters)}
 				onReserve={() => {
 					const reservedRows = filterReservedRows(selectedRows, partStatuses);
@@ -182,6 +657,9 @@ export default function CallListPage() {
 					printReservationLabels(reservedRows);
 				}}
 				onUpdateStatus={handleUpdatePartStatus}
+				callGroups={callGroups}
+				onMoveToGroup={handleMoveSelectionToGroup}
+				canEditRows={canEditRows}
 				onSendToBooking={openBooking}
 				onReorder={openReorder}
 				onArchive={() =>
@@ -199,7 +677,7 @@ export default function CallListPage() {
 				onMoveToMain={openMoveToMainConfirm}
 				canMoveToMain={moveToMainPermission}
 				onDelete={() => handleDelete(() => openDeleteConfirm())}
-				onSelectAllByVin={onSelectAllByVin}
+				onSelectAllByVin={handleSelectAllByVinWithExpand}
 				isSelectAllByVinDisabled={isSelectAllByVinDisabled}
 				gridApi={gridApi}
 			/>
@@ -207,48 +685,85 @@ export default function CallListPage() {
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: outer wrapper captures contextmenu events; AG Grid owns all real a11y/focus management */}
 			<div
 				role="presentation"
-				className={`flex-1 min-h-[500px] border border-black/10 dark:border-white/10 rounded-xl mt-4 ${
+				className={cn(
+					"flex-1 min-h-[500px] flex flex-col border border-border rounded-xl",
 					scrollDir === "horizontal"
 						? "overflow-x-auto overflow-y-hidden"
-						: "overflow-hidden"
-				}`}
+						: "overflow-hidden",
+				)}
 				onContextMenu={(e) => {
 					e.preventDefault();
 					setScrollDir((d) => (d === "vertical" ? "horizontal" : "vertical"));
 				}}
 			>
-				<DataGrid
-					rowData={filteredEffectiveData}
-					columnDefs={columns}
-					gridStateKey="call-list"
-					stage="call"
-					readOnly={!gridEditPermission || draftSaving}
-					onSelectionChange={setSelectedRows}
-					onCellValueChanged={async (params) => {
-						if (
-							params.colDef.field === "rDate" &&
-							params.newValue !== params.oldValue
-						) {
-							const v = params.newValue as string;
-							if (!v?.trim() || Number.isNaN(Date.parse(v))) return;
-							await handleUpdateOrder(params.data.id, { rDate: v });
-						} else if (
-							params.colDef.field &&
-							params.colDef.field !== "rDate" &&
-							params.colDef.field !== "status" &&
-							params.newValue !== params.oldValue
-						) {
-							await handleUpdateOrder(params.data.id, {
-								[params.colDef.field]: params.newValue,
-							});
+				<div className="shrink-0 flex items-center justify-between gap-2 border-b border-border bg-card px-3 py-1.5">
+					<AddGroupPopover
+						existingGroups={callGroups}
+						onCreateGroup={(input) =>
+							createCallGroupMutation.mutateAsync(input)
 						}
-					}}
-					onGridReady={(api) => setGridApi(api)}
-					showFloatingFilters={showFilters}
-					enablePagination={true}
-					pageSize={20}
-				/>
+						disabled={draftSaving}
+					/>
+				</div>
+
+				<div className="flex-1 min-h-0">
+					<DataGrid<CallListGridRow>
+						rowData={gridRowData}
+						columnDefs={columns}
+						gridStateKey="call-list"
+						stage="call"
+						readOnly={!canEditRows}
+						onSelectionChange={handleSelectionChange}
+						onCellValueChanged={handleCellValueChanged}
+						onGridReady={handleGridReady}
+						onFilterChanged={handleFilterChanged}
+						showFloatingFilters={showFilters}
+						disablePagination={true}
+						isNonDataRow={isNonDataRow}
+						isFullWidthRow={isFullWidthRow}
+						fullWidthCellRenderer={CallGroupHeaderRenderer}
+						fullWidthCellRendererParams={fullWidthCellRendererParams}
+						postSortRows={postSortRows}
+						getRowHeight={getRowHeight}
+						onRowDragMove={handleRowDragMove}
+						onRowDragEnd={handleRowDragEnd}
+						onRowDragLeave={clearDragHighlight}
+					/>
+				</div>
 			</div>
+
+			<CallGroupEditDialog
+				group={editingGroupState?.group ?? null}
+				mode={editingGroupState?.mode ?? "rename"}
+				open={Boolean(editingGroupState)}
+				onOpenChange={(open) => {
+					if (!open) setEditingGroupState(null);
+				}}
+				existingGroups={callGroups}
+				onSaveGroup={(id, patch) =>
+					updateCallGroupMutation.mutateAsync({ id, patch })
+				}
+			/>
+
+			<ConfirmDialog
+				open={Boolean(groupToDelete)}
+				onOpenChange={(open) => {
+					if (!open) setGroupToDelete(null);
+				}}
+				onConfirm={() => {
+					if (groupToDelete) {
+						void executeDeleteGroup(groupToDelete.group);
+						setGroupToDelete(null);
+					}
+				}}
+				title={t("callGroups.deleteConfirmTitle", {
+					name: groupToDelete?.group.name ?? "",
+				})}
+				description={t("callGroups.deleteConfirmDescription", {
+					count: groupToDelete?.rowCount ?? 0,
+				})}
+				confirmText={t("callGroups.deleteConfirmButton")}
+			/>
 
 			<ReorderReasonDialog
 				open={isReorderModalOpen}
