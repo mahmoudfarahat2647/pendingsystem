@@ -3,11 +3,21 @@
 import type {
 	CellValueChangedEvent,
 	ColDef,
+	FilterChangedEvent,
 	FirstDataRenderedEvent,
 	GridApi,
+	GridOptions,
 	GridReadyEvent,
+	IsFullWidthRowParams,
+	PostSortRowsParams,
 	RowClassRules,
 	RowDataUpdatedEvent,
+	RowDragCancelEvent,
+	RowDragEndEvent,
+	RowDragLeaveEvent,
+	RowDragMoveEvent,
+	RowHeightParams,
+	RowSelectionOptions,
 	SuppressKeyboardEventParams,
 	ValueGetterParams,
 } from "ag-grid-community";
@@ -38,6 +48,7 @@ export interface DataGridProps<T extends { id?: string; vin?: string }> {
 	onCellValueChanged?: (event: CellValueChangedEvent<T>) => void;
 	readOnly?: boolean;
 	enablePagination?: boolean;
+	disablePagination?: boolean;
 	pageSize?: number;
 	loading?: boolean;
 	height?: string | number;
@@ -46,6 +57,17 @@ export interface DataGridProps<T extends { id?: string; vin?: string }> {
 	stage?: string;
 	rowClassRules?: RowClassRules<T>;
 	onRowDataUpdated?: (event: RowDataUpdatedEvent<T>) => void;
+	isFullWidthRow?: (params: IsFullWidthRowParams<T>) => boolean;
+	fullWidthCellRenderer?: GridOptions<T>["fullWidthCellRenderer"];
+	fullWidthCellRendererParams?: GridOptions<T>["fullWidthCellRendererParams"];
+	postSortRows?: (params: PostSortRowsParams<T>) => void;
+	isNonDataRow?: (row: unknown) => boolean;
+	onRowDragMove?: (event: RowDragMoveEvent<T>) => void;
+	onRowDragEnd?: (event: RowDragEndEvent<T>) => void;
+	onRowDragLeave?: (event: RowDragLeaveEvent<T>) => void;
+	onRowDragCancel?: (event: RowDragCancelEvent<T>) => void;
+	onFilterChanged?: (event: FilterChangedEvent<T>) => void;
+	getRowHeight?: (params: RowHeightParams<T>) => number | undefined;
 }
 
 function DataGridInner<T extends { id?: string; vin?: string }>({
@@ -57,6 +79,7 @@ function DataGridInner<T extends { id?: string; vin?: string }>({
 	onCellValueChanged,
 	readOnly = false,
 	enablePagination = false,
+	disablePagination = false,
 	pageSize = 50,
 	loading = false,
 	height = "100%",
@@ -65,6 +88,17 @@ function DataGridInner<T extends { id?: string; vin?: string }>({
 	stage,
 	rowClassRules,
 	onRowDataUpdated,
+	isFullWidthRow,
+	fullWidthCellRenderer,
+	fullWidthCellRendererParams,
+	postSortRows,
+	isNonDataRow,
+	onRowDragMove,
+	onRowDragEnd,
+	onRowDragLeave,
+	onRowDragCancel,
+	onFilterChanged,
+	getRowHeight,
 }: DataGridProps<T>) {
 	const gridId = useId();
 	const rowIdMapRef = useRef(new WeakMap<object, string>());
@@ -82,6 +116,7 @@ function DataGridInner<T extends { id?: string; vin?: string }>({
 		onSelectionChange,
 		onGridReady,
 		onCellValueChanged,
+		isNonDataRow,
 	});
 
 	// Performance monitoring
@@ -260,10 +295,22 @@ function DataGridInner<T extends { id?: string; vin?: string }>({
 	}, []);
 
 	// Memoized column definitions with readOnly override
-	const memoizedColDefs = useMemo(() => {
+	const memoizedColDefs = useMemo<ColDef[]>(() => {
 		return columnDefs.map((col) => {
 			// If main grid is locked, disable editing
-			const isEditable = readOnly ? false : col.editable;
+			const baseEditable = col.editable;
+			const isEditable: ColDef["editable"] = readOnly
+				? false
+				: isNonDataRow
+					? (params) => {
+							if (params.data !== undefined && isNonDataRow(params.data)) {
+								return false;
+							}
+							return typeof baseEditable === "function"
+								? Boolean(baseEditable(params))
+								: baseEditable !== false;
+						}
+					: baseEditable;
 
 			return {
 				...col,
@@ -271,7 +318,7 @@ function DataGridInner<T extends { id?: string; vin?: string }>({
 				floatingFilter: showFloatingFilters && col.filter !== false,
 			};
 		});
-	}, [columnDefs, readOnly, showFloatingFilters]);
+	}, [columnDefs, readOnly, showFloatingFilters, isNonDataRow]);
 
 	// Memoized default column definition
 	const memoizedDefaultColDef = useMemo(
@@ -313,7 +360,10 @@ function DataGridInner<T extends { id?: string; vin?: string }>({
 			};
 
 			// Copy row(s) when checkboxes are selected — takes priority over cell copy
-			const selectedRows = api.getSelectedRows() as Record<string, unknown>[];
+			const rawSelected = api.getSelectedRows() as unknown[];
+			const selectedRows = (
+				isNonDataRow ? rawSelected.filter((r) => !isNonDataRow(r)) : rawSelected
+			) as Record<string, unknown>[];
 			if (selectedRows.length > 0) {
 				const fields = api
 					.getAllDisplayedColumns()
@@ -333,7 +383,7 @@ function DataGridInner<T extends { id?: string; vin?: string }>({
 			if (!focusedCell) return;
 
 			const rowNode = api.getDisplayedRowAtIndex(focusedCell.rowIndex);
-			if (!rowNode?.data) return;
+			if (!rowNode?.data || isNonDataRow?.(rowNode.data)) return;
 
 			const colDef = focusedCell.column.getColDef();
 			const field = colDef.field;
@@ -344,7 +394,7 @@ function DataGridInner<T extends { id?: string; vin?: string }>({
 
 			copyToClipboard(String(value), "Copied!");
 		},
-		[gridApiRef],
+		[gridApiRef, isNonDataRow],
 	);
 
 	// Row ID getter for efficient updates
@@ -367,7 +417,7 @@ function DataGridInner<T extends { id?: string; vin?: string }>({
 
 	// Pagination settings
 	const paginationSettings = useMemo(() => {
-		if (!enablePagination && rowData.length <= 100) {
+		if (disablePagination || (!enablePagination && rowData.length <= 100)) {
 			return { pagination: false };
 		}
 		// Ensure pageSize is included in selector to avoid AG Grid warning
@@ -381,7 +431,27 @@ function DataGridInner<T extends { id?: string; vin?: string }>({
 			paginationPageSize: pageSize,
 			paginationPageSizeSelector: selectorSizes,
 		};
-	}, [enablePagination, rowData.length, pageSize]);
+	}, [disablePagination, enablePagination, rowData.length, pageSize]);
+
+	const rowSelectionConfig = useMemo<RowSelectionOptions<T>>(() => {
+		const base = defaultGridOptions.rowSelection as RowSelectionOptions<T>;
+		if (!isNonDataRow) return base;
+		return {
+			...base,
+			checkboxes: (params) =>
+				params.data !== undefined && !isNonDataRow(params.data),
+			isRowSelectable: (node) =>
+				node.data !== undefined && !isNonDataRow(node.data),
+		};
+	}, [isNonDataRow]);
+
+	const handleFilterChangedInternal = useCallback(
+		(event: FilterChangedEvent<T>) => {
+			handleSaveState();
+			onFilterChanged?.(event);
+		},
+		[handleSaveState, onFilterChanged],
+	);
 
 	const style = useMemo(() => ({ height, width: "100%" }), [height]);
 
@@ -396,22 +466,33 @@ function DataGridInner<T extends { id?: string; vin?: string }>({
 				initialState={initialState}
 				getRowId={getRowId}
 				rowClassRules={rowClassRules}
+				isFullWidthRow={isFullWidthRow}
+				fullWidthCellRenderer={fullWidthCellRenderer}
+				fullWidthCellRendererParams={fullWidthCellRendererParams}
+				postSortRows={postSortRows}
+				getRowHeight={getRowHeight}
 				// Event handlers
 				onGridReady={onGridReadyInternal}
 				onFirstDataRendered={onFirstDataRenderedInternal}
 				onCellValueChanged={handleCellValueChanged}
 				onSelectionChanged={handleSelectionChanged}
 				onRowDataUpdated={onRowDataUpdated}
+				onRowDragMove={onRowDragMove}
+				onRowDragEnd={onRowDragEnd}
+				onRowDragLeave={onRowDragLeave}
+				onRowDragCancel={onRowDragCancel}
+				rowDragMultiRow={Boolean(onRowDragEnd)}
 				// State Change tracking for persistence
 				onColumnMoved={handleColumnMoved}
 				onColumnResized={handleLayoutChange}
 				onColumnVisible={handleLayoutChange}
 				onColumnPinned={handleLayoutChange}
 				onSortChanged={handleSaveState}
-				onFilterChanged={handleSaveState}
+				onFilterChanged={handleFilterChangedInternal}
 				onColumnGroupOpened={handleSaveState}
 				// Default options spread
 				{...defaultGridOptions}
+				rowSelection={rowSelectionConfig}
 				// Pagination
 				{...paginationSettings}
 				// Custom components
@@ -461,6 +542,7 @@ function StageGrid<T extends { id?: string; vin?: string }>(
 					valueGetter:
 						typeof baseValueGetter === "function"
 							? (params: ValueGetterParams) => {
+									if (props.isNonDataRow?.(params.data)) return "";
 									const baseValue = baseValueGetter(params);
 									const vin = extractNormalizedVin(params.data);
 									return `${String(baseValue ?? "")}_${vin}`;
@@ -514,7 +596,13 @@ function StageGrid<T extends { id?: string; vin?: string }>(
 					},
 				};
 			}),
-		[props.columnDefs, props.stage, relatedVinSummary, openVinSearch],
+		[
+			props.columnDefs,
+			props.stage,
+			props.isNonDataRow,
+			relatedVinSummary,
+			openVinSearch,
+		],
 	);
 
 	return <MemoizedGrid {...props} columnDefs={columns} />;

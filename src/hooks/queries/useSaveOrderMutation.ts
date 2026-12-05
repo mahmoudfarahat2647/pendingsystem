@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { shouldClearCallGroupOnStageChange } from "@/domain/call-groups/callGroups";
 import type { OrderStage } from "@/domain/order/orderStage";
 import {
 	getErrorMessage,
@@ -74,7 +75,14 @@ export function useSaveOrderMutation() {
 						queryClient.setQueryData<PendingRow[]>(
 							destCacheKey,
 							(oldOrders = []) => [
-								{ ...sourceRow, ...updates, stage },
+								{
+									...sourceRow,
+									...updates,
+									stage,
+									...(shouldClearCallGroupOnStageChange(sourceStage, stage)
+										? { callGroupId: null }
+										: {}),
+								},
 								...oldOrders,
 							],
 						);

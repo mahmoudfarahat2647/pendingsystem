@@ -17,6 +17,8 @@ export const RELEASE_FOLLOW_UPS_QUERY_KEY = ["release-follow-ups"] as const;
 
 export const TODOS_QUERY_KEY = ["todos"] as const;
 
+export const CALL_GROUPS_QUERY_KEY = ["call_groups"] as const;
+
 /**
  * Creates a fresh, isolated `QueryClient`.
  *

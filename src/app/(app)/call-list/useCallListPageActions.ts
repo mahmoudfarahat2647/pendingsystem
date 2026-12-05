@@ -13,7 +13,7 @@ import {
 	buildSendToArchiveCommands,
 	buildSendToFreezeCommands,
 } from "@/lib/orderStageTransitions";
-import type { PendingRow } from "@/types";
+import type { PatchRowCommand, PendingRow } from "@/types";
 
 export function useCallListPageActions(params: {
 	applyCommand: ReturnType<typeof useDraftSession>["applyCommand"];
@@ -123,6 +123,48 @@ export function useCallListPageActions(params: {
 		toast.success(`Updated ${selectedRows.length} item(s) to ${status}`);
 	};
 
+	const handleMoveRowsToGroup = useCallback(
+		(
+			rowsToMove: PendingRow[],
+			targetGroupId: string | null,
+			targetGroupLabel: string,
+		) => {
+			const changedRows = rowsToMove.filter(
+				(row) => (row.callGroupId ?? null) !== targetGroupId,
+			);
+			if (changedRows.length === 0) return false;
+
+			const commands: PatchRowCommand[] = changedRows.map((row) => ({
+				type: "patchRow",
+				id: row.id,
+				sourceStage: "call",
+				destinationStage: "call",
+				updates: { callGroupId: targetGroupId },
+				previousValues: {},
+			}));
+
+			const applied =
+				commands.length === 1
+					? applyCommand(commands[0])
+					: applyCommand({
+							type: "composite",
+							label: `Move ${changedRows.length} rows to ${targetGroupLabel}`,
+							children: commands,
+						});
+
+			if (!applied) return false;
+
+			toast.success(
+				t("callGroups.movedSuccess", {
+					count: changedRows.length,
+					group: targetGroupLabel,
+				}),
+			);
+			return true;
+		},
+		[applyCommand, t],
+	);
+
 	const handleDelete = (onProceed: () => void) => {
 		if (selectedRows.length === 0) {
 			toast.error("Please select at least one row");
@@ -148,6 +190,7 @@ export function useCallListPageActions(params: {
 		handleConfirmReorder,
 		handleConfirmMoveToMain,
 		handleUpdatePartStatus,
+		handleMoveRowsToGroup,
 		handleDelete,
 		handleConfirmDelete,
 	};

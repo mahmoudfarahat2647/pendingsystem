@@ -1,3 +1,4 @@
+import { shouldClearCallGroupOnStageChange } from "@/domain/call-groups/callGroups";
 import { normalizeNullableCompanyName } from "@/domain/company/company";
 import { isUuid } from "@/domain/order/orderWorkflow";
 import { supabase as supabaseDefault } from "@/lib/supabase";
@@ -50,10 +51,21 @@ export function createOrderSaveRepository(
 			// metadata snapshot. Re-invoked on each optimistic-concurrency retry so
 			// a retry always merges against the row's latest metadata instead of
 			// the stale snapshot that lost the race.
-			function buildPayload(currentMetadata: Record<string, unknown>) {
+			function buildPayload(
+				currentMetadata: Record<string, unknown>,
+				existingStage?: OrderStage,
+			) {
 				// Ensure we don't store id, stage, or reminder in the metadata JSON itself
 				// to avoid confusion, though it wouldn't cause a schema error.
 				const metadataBase = { ...currentMetadata, ...rest };
+
+				if (existingStage) {
+					if (shouldClearCallGroupOnStageChange(existingStage, stage)) {
+						metadataBase.callGroupId = null;
+					}
+				} else if (stage !== "call" && "callGroupId" in metadataBase) {
+					metadataBase.callGroupId = null;
+				}
 
 				if (
 					"partNumber" in rest ||
@@ -192,10 +204,15 @@ export function createOrderSaveRepository(
 				const MAX_ATTEMPTS = 3;
 				let attempt = 0;
 
+				const existingStage =
+					(existing?.stage as OrderStage | undefined) ?? expectedCurrentStage;
+
 				for (;;) {
 					attempt += 1;
-					const { dbOrder, fallbackSupabaseOrder } =
-						buildPayload(snapshotMetadata);
+					const { dbOrder, fallbackSupabaseOrder } = buildPayload(
+						snapshotMetadata,
+						existingStage,
+					);
 
 					// When expectedCurrentStage is set, the UPDATE is conditional: it only matches
 					// the row if it is still in that stage. This prevents duplicate archives when

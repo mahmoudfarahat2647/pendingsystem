@@ -158,6 +158,10 @@ const PendingRowBaseObject = z.object({
 	// the `previousStage` rollback-destination parameter of
 	// `orderRepository.updateOrdersStage`, which is unrelated.
 	previousStage: z.enum(ORDER_STAGE_VALUES).nullable().optional(),
+	// Optional Call List group assignment. Nullable (not just optional) so
+	// unassigning or leaving Call List clears it by persisting `null` through
+	// saveOrder's metadata merge.
+	callGroupId: z.string().nullable().optional(),
 	// Exempts a row from the warranty auto-archive sweep while it remains in
 	// the Booking stage after being rebooked from Archive. Nullable so exit
 	// transitions can clear it by persisting `null`.

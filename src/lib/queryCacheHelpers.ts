@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { shouldClearCallGroupOnStageChange } from "@/domain/call-groups/callGroups";
 import type { OrderStage } from "@/domain/order/orderStage";
 import { ERROR_MESSAGE_TRUNCATE_LENGTH, ORDER_STAGES } from "@/lib/constants";
 import { getOrdersQueryKey } from "@/lib/queryClient";
@@ -55,7 +56,12 @@ export const getMovedRowsById = (
 			return true;
 		}
 
-		collector.set(row.id, { ...row, stage: destinationStage });
+		collector.set(
+			row.id,
+			shouldClearCallGroupOnStageChange(row.stage, destinationStage)
+				? { ...row, stage: destinationStage, callGroupId: null }
+				: { ...row, stage: destinationStage },
+		);
 		return false;
 	});
 };

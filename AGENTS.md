@@ -75,6 +75,7 @@ The internal stage keys are `orders`, `main`, `call`, `booking`, and `archive`. 
 | `["dashboard-stats"]` | Stage counts for dashboard |
 | `["app_settings"]` | Models, repair systems, requesters |
 | `["report_settings"]` | Backup/report configuration |
+| `["call_groups"]` | Call List customizable customer groups |
 
 ### Validation Layers
 
@@ -155,6 +156,8 @@ Protected app routes live under `src/app/(app)/`. Auth pages live under `src/app
 | `/api/app-settings` | Protected | Singleton settings for models, repair systems, requesters |
 | `/api/report-settings` | Protected | Backup/report singleton config |
 | `/api/trigger-backup` | Protected | Dispatch GitHub Actions backup workflow |
+| `/api/call-groups` | Protected | List and create Call List customer groups |
+| `/api/call-groups/[id]` | Protected | Update, reorder, and delete Call List customer groups |
 
 All server-side mutations go through Route Handlers; the codebase does not use `"use server"` Server Actions.
 
@@ -288,6 +291,7 @@ Supabase client config flows through `src/lib/env.ts`, `src/lib/supabase.ts`, an
 | --- | --- |
 | `orders` | All operational rows across all five stages |
 | `order_reminders` | Per-row reminder records |
+| `call_groups` | Customizable customer groups for Call List |
 | `report_settings` | Backup/report singleton configuration |
 | `app_settings` | Models, repair systems, requesters singleton |
 | `rate_limits` | DB-backed mobile-order rate limiting |

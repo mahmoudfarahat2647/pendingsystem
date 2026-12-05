@@ -32,20 +32,24 @@ export function usePendingSearchSelection(
 		}
 
 		let firstFoundNode: IRowNode | undefined;
+		let foundCount = 0;
 
 		api.deselectAll();
 		for (const id of ids) {
 			const node = api.getRowNode(id);
 			if (node) {
 				node.setSelected(true, false, "api");
+				foundCount += 1;
 				if (!firstFoundNode) firstFoundNode = node;
 			}
 		}
 
 		if (firstFoundNode) {
 			ensurePagedRowVisible(api, firstFoundNode);
-			pendingIdsRef.current = null;
-			setPendingSearchSelection(null);
+			if (foundCount === ids.length) {
+				pendingIdsRef.current = null;
+				setPendingSearchSelection(null);
+			}
 		}
 	}, [gridApiRef, setPendingSearchSelection]);
 

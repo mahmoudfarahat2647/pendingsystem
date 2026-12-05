@@ -13,6 +13,7 @@ interface UseGridCallbacksOptions<T> {
 	onGridReady?: (api: GridApi) => void;
 	onFirstDataRendered?: () => void;
 	onCellValueChanged?: (event: CellValueChangedEvent<T>) => void;
+	isNonDataRow?: (row: unknown) => boolean;
 }
 
 export function useGridCallbacks<T>({
@@ -21,6 +22,7 @@ export function useGridCallbacks<T>({
 	onGridReady,
 	onFirstDataRendered,
 	onCellValueChanged,
+	isNonDataRow,
 }: UseGridCallbacksOptions<T>) {
 	const gridApiRef = useRef<GridApi | null>(null);
 
@@ -54,22 +56,29 @@ export function useGridCallbacks<T>({
 
 	const handleCellValueChanged = useCallback(
 		(event: CellValueChangedEvent<T>) => {
+			if (event.data && isNonDataRow?.(event.data)) {
+				return;
+			}
 			if (event.data && onDataChange) {
 				onDataChange(event.data);
 			}
 			onCellValueChanged?.(event);
 		},
-		[onDataChange, onCellValueChanged],
+		[onDataChange, onCellValueChanged, isNonDataRow],
 	);
 
 	const handleSelectionChanged = useCallback(
 		(event: SelectionChangedEvent<T>) => {
 			if (onSelectionChange) {
 				const selectedRows = event.api.getSelectedRows();
-				onSelectionChange(selectedRows);
+				onSelectionChange(
+					isNonDataRow
+						? selectedRows.filter((row) => !isNonDataRow(row))
+						: selectedRows,
+				);
 			}
 		},
-		[onSelectionChange],
+		[onSelectionChange, isNonDataRow],
 	);
 
 	return {

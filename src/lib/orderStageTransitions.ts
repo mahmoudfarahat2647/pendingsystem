@@ -1,3 +1,4 @@
+import { shouldClearCallGroupOnStageChange } from "@/domain/call-groups/callGroups";
 import type { OrderStage } from "@/domain/order/orderStage";
 import {
 	appendTaggedUserNote,
@@ -117,6 +118,7 @@ export function buildReorderUpdates(
 		noteHistory: newNoteHistory,
 		status: "Reorder",
 		rebookedFromArchive: null,
+		callGroupId: null,
 		...attachmentUpdates,
 	};
 }
@@ -179,6 +181,7 @@ export function buildBookingCommands(
 				bookingNote: note,
 				noteHistory: newNoteHistory,
 				rebookedFromArchive: sourceStage === "archive" ? true : null,
+				callGroupId: null,
 				...(status ? { bookingStatus: status } : {}),
 			},
 			previousValues: {},
@@ -238,6 +241,10 @@ export function buildUnfreezeCommands(
 				freezeReason: null,
 				frozenAt: null,
 				rebookedFromArchive: null,
+				...(row.callGroupId != null &&
+				shouldClearCallGroupOnStageChange("freeze", destinationStage)
+					? { callGroupId: null }
+					: {}),
 			},
 			previousValues: {},
 		};
@@ -292,7 +299,11 @@ export function buildMoveToMainUpdates(
 	);
 
 	if (sourceStage !== "archive") {
-		return { noteHistory: newNoteHistory, rebookedFromArchive: null };
+		return {
+			noteHistory: newNoteHistory,
+			rebookedFromArchive: null,
+			callGroupId: null,
+		};
 	}
 
 	newNoteHistory = appendPreviousValueNote(
@@ -308,6 +319,7 @@ export function buildMoveToMainUpdates(
 		archiveReason: null,
 		archivedAt: null,
 		rebookedFromArchive: null,
+		callGroupId: null,
 	};
 }
 

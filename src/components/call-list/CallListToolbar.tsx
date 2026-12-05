@@ -19,6 +19,7 @@ import { MoveToMainButton } from "@/components/shared/MoveToMainButton";
 import { RowValueFilter } from "@/components/shared/RowValueFilter";
 import { SelectAllByVinButton } from "@/components/shared/SelectAllByVinButton";
 import { StageTransferBadge } from "@/components/shared/StageTransferBadge";
+import { ToolbarBadge } from "@/components/shared/ToolbarBadge";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -31,14 +32,19 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import type { CallGroup } from "@/domain/call-groups/callGroups";
 import { useColumnLayoutTracker } from "@/hooks/useColumnLayoutTracker";
 import {
 	EMPTY_SELECTED_ROWS,
 	useCopyForEmailRows,
 } from "@/hooks/useCopyForEmailRows";
+import { useT } from "@/hooks/useT";
 import type { RowValueFilterOption } from "@/lib/rowValueFilter";
 import { cn } from "@/lib/utils";
+import type { CreateCallGroupInput } from "@/schemas/callGroup.schema";
 import type { PartStatusDef, PendingRow } from "@/types";
+import { AddGroupPopover } from "./AddGroupPopover";
+import { MoveToGroupDropdown } from "./MoveToGroupDropdown";
 
 export interface CallListToolbarProps {
 	selectedRows?: PendingRow[];
@@ -61,6 +67,11 @@ export interface CallListToolbarProps {
 	onSelectAllByVin: () => void;
 	isSelectAllByVinDisabled: boolean;
 	gridApi?: GridApi | null;
+	callGroups?: readonly CallGroup[];
+	onCreateGroup?: (input: CreateCallGroupInput) => Promise<CallGroup>;
+	isGroupCreateDisabled?: boolean;
+	onMoveToGroup?: (groupId: string | null) => void;
+	canEditRows?: boolean;
 }
 
 export function CallListToolbar({
@@ -84,7 +95,13 @@ export function CallListToolbar({
 	onSelectAllByVin,
 	isSelectAllByVinDisabled,
 	gridApi,
+	callGroups = [],
+	onCreateGroup,
+	isGroupCreateDisabled = false,
+	onMoveToGroup,
+	canEditRows = true,
 }: CallListToolbarProps) {
+	const { t, lang } = useT();
 	const { isDirty, isPositionDirty, saveLayout, saveAsDefault, resetLayout } =
 		useColumnLayoutTracker("call-list");
 	const copyForEmailRows = useCopyForEmailRows(selectedRows, gridApi);
@@ -191,6 +208,26 @@ export function CallListToolbar({
 					</TooltipTrigger>
 					<TooltipContent>Update Status</TooltipContent>
 				</Tooltip>
+
+				{(onCreateGroup || onMoveToGroup) && (
+					<ToolbarBadge label={t("callGroups.groupActionsAria")} lang={lang}>
+						{onCreateGroup && (
+							<AddGroupPopover
+								existingGroups={callGroups}
+								onCreateGroup={onCreateGroup}
+								disabled={isGroupCreateDisabled}
+							/>
+						)}
+						{onMoveToGroup && (
+							<MoveToGroupDropdown
+								groups={callGroups}
+								selectedCount={selectedRows.length}
+								canEditRows={canEditRows}
+								onMoveToGroup={onMoveToGroup}
+							/>
+						)}
+					</ToolbarBadge>
+				)}
 
 				<div className="w-px h-5 bg-black/10 dark:bg-white/10 mx-1" />
 
