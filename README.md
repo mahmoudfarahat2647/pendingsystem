@@ -111,6 +111,33 @@ Apply `supabase/migrations/20261129_preserve_deleted_booking_history.sql` before
 ## Documentation
 Files under `docs/` are treated as protected reference material. Update them intentionally and explicitly rather than as part of routine wording cleanup.
 
+## Local Interface & Invariants
+- `[next.config.ts:nextConfig]`: Enables `reactStrictMode: true`, strips `node:` URI prefixes and stubs Node built-ins (`fs`, `path`, `os`, `stream`, `zlib`, `buffer`, `util`, `events`) on client webpack builds for `pptxgenjs`, configures `experimental.optimizePackageImports`, and sets `output: "standalone"` outside local Windows non-CI builds.
+- `[tailwind.config.ts:config]`: Enables `darkMode: ["class"]` and maps CSS variable semantic tokens (`--border`, `--background`, `--foreground`, `--champagne`, etc.) plus `renault` brand colors across `src/`.
+- `[tsconfig.json]`: Enforces `"strict": true`, `"noEmit": true`, and `@/*` -> `./src/*` path mapping, excluding `supabase`, `coverage`, `test-results`, and `vitest.config.ts`.
+- `[vitest.config.ts]`: Runs Vitest in `jsdom` with `pool: "vmForks"`, `setupFiles: ["./src/test/setup.ts"]`, mock Supabase/Auth/Resend env vars, `SKIP_ENV_VALIDATION: "true"`, and `@` -> `./src` alias.
+
+## Subdirectories & System Boundaries
+- Source (`src/`): [./src/README.md](./src/README.md) - Edge/Next.js `middleware.ts`, App Router pages and `/api/*` handlers (`./src/app/README.md`), UI components (`./src/components/README.md`), pure domain rules (`./src/domain/README.md`), React Query & workflow hooks (`./src/hooks/README.md`), i18n dictionaries (`./src/i18n/README.md`), clients/exports/printing (`./src/lib/README.md`), Zod schemas (`./src/schemas/README.md`), Supabase/Postgres services (`./src/services/README.md`), Zustand store & draft overlay (`./src/store/README.md`), shared types (`./src/types/README.md`), and date helpers (`./src/utils/README.md`).
+- Scripts (`scripts/`): [./scripts/README.md](./scripts/README.md) - Standalone CLI scripts for CSV backup generation/sanitization, PostgreSQL/env verification (`verify-db.mjs`), Better Auth admin seeding, legacy CSV import, JSDoc extraction, doc validation, LLM-assisted docs sync, and git commits.
+- Supabase (`supabase/`): [./supabase/README.md](./supabase/README.md) - Supabase configuration and 42 chronological SQL migrations (`./supabase/migrations/README.md`) defining operational tables, Better Auth tables, RLS policies, RPCs, triggers, indexes, realtime publication, and the `attachments` bucket.
+
+## Global Invariants
+- **Authentication & Route Protection**: `src/middleware.ts` enforces optimistic cookie presence checks (`better-auth.session_token` / `__Secure-better-auth.session_token`) for non-public paths (returning `401` on `/api/*` and redirecting page requests to `/login`), while `src/app/(app)/layout.tsx` and `src/app/(auth)/layout.tsx` perform authoritative PostgreSQL session validation via `getServerSession()`. Public signup is disabled; admin accounts are seeded via `scripts/seed-admin-user.mjs`.
+- **State & Mutation Boundaries**: React Query is the source of truth for live server state; stage pages mutate operational rows through `useDraftSession(stage)` commands (`applyCommand` -> `saveDraft`) and optimistic cache snapshots with rollback on error, while `useOrdersRealtimeSync` defers cache invalidations while a draft session is active.
+- **Stage & Guard Invariants**: Committing rows from `orders` to `main` requires `BeastModeSchema`, `partNumber`, `description`, and `hasAttachment`; entering `freeze` requires a non-whitespace `freezeReason`; moving qualifying low-mileage (`< 5000` km) `"ضمان"` chassis to `call` requires `ReleaseAuthorization` fingerprint approval (enforced across UI, `draftSessionSlice`, and PostgreSQL `auto_move_orders_to_stage_if_unfrozen`).
+- **Database & Schema Integrity**: `orders` enforces `REPLICA IDENTITY FULL`, non-unique `order_number`, unique `idempotency_key`, and triggers `preserve_deleted_booking_history` and `orders_clear_call_group_on_stage_change`; `app_settings` and `report_settings` are singletons enforced at DB and repository layers.
+- **Localization & Theme Direction**: `<html lang="en">` stays LTR globally; Arabic text uses scoped `LocalizedScope` (`lang="ar" dir="rtl"`) with bundled local `ibm-plex-sans-arabic` fonts, while `/mobile-order` enforces `ForceDarkTheme`.
+
+## Global Side Effects
+- **PostgreSQL & Better Auth**: `src/lib/postgres.ts` (`pg.Pool`) and `src/lib/auth.ts` (`Kysely` + `CamelCasePlugin`) read/write `auth_users`, `auth_sessions`, `auth_accounts`, `auth_verifications`, and `public.deleted_booking_history`.
+- **Supabase Database, Realtime & Storage**: `src/services/*` and `/api/*` read/write `orders`, `order_reminders`, `call_groups`, `app_settings`, `report_settings`, `quick_templates`, `release_follow_ups`, `todos`, `rate_limits`, and the `attachments` Storage bucket, while `orders` emits changes over `supabase_realtime`.
+- **Browser Persistence & External Integrations**: Client state persists to `localStorage` (`pending-sys-storage-v1.1`, `pending-sys-draft-v1`, `pending-sys-workspace-id`, `pending-sys-theme`, `pending-sys-call-groups-collapsed-v1`, `pending-sys-recent-searches`, `login-username`); emails dispatch via Resend (`src/lib/auth-email.ts`) and SMTP/Nodemailer (`scripts/generate-backup.mjs`); backup workflows dispatch to GitHub Actions via `src/services/backupService.ts`.
+
+## System Verification
+- Run: `pnpm test`
+- Additional gates: `pnpm lint`, `pnpm type-check`, `pnpm docs:validate`, `pnpm build`
+
 ## Contributing
 - Keep [`README.md`](README.md) aligned with the code whenever behavior changes.
 - Run the normal quality gates before opening a PR:
