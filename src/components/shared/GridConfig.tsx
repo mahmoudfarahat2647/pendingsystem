@@ -5,9 +5,12 @@ import type {
 	ICellRendererParams,
 	ValueFormatterParams,
 	ValueGetterParams,
+	ValueParserParams,
 } from "ag-grid-community";
 import { format } from "date-fns";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { PART_DESCRIPTION_MAX_LENGTH } from "@/domain/order/constants";
 import { getEffectiveNoteHistory } from "@/domain/order/orderWorkflow";
 import { useAppStore } from "@/store/useStore";
 import type { PartStatusDef, PendingRow } from "@/types";
@@ -157,6 +160,26 @@ export const getBaseColumns = (
 		field: "description",
 		filter: "agTextColumnFilter",
 		minWidth: 180,
+		cellEditor: "agTextCellEditor",
+		cellEditorParams: {
+			maxLength: PART_DESCRIPTION_MAX_LENGTH,
+		},
+		valueParser: (params: ValueParserParams<PendingRow>) => {
+			if (typeof params.newValue !== "string") {
+				return params.newValue;
+			}
+			if (params.newValue === params.oldValue) {
+				return params.oldValue;
+			}
+			const trimmed = params.newValue.trim();
+			if (trimmed.length > PART_DESCRIPTION_MAX_LENGTH) {
+				toast.error(
+					`Part description must be ${PART_DESCRIPTION_MAX_LENGTH} characters or fewer.`,
+				);
+				return params.oldValue;
+			}
+			return trimmed;
+		},
 	},
 	{
 		headerName: "REPAIR SYSTEM",

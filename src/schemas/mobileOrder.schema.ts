@@ -1,10 +1,20 @@
 import { z } from "zod";
 import { normalizeNullableCompanyName } from "@/domain/company/company";
-import { ALLOWED_COMPANIES } from "@/domain/order/constants";
+import {
+	ALLOWED_COMPANIES,
+	PART_DESCRIPTION_MAX_LENGTH,
+} from "@/domain/order/constants";
 
 const MobilePartRowSchema = z.object({
 	partNumber: z.string().max(100).default(""),
-	description: z.string().max(500).default(""),
+	description: z
+		.string()
+		.trim()
+		.max(
+			PART_DESCRIPTION_MAX_LENGTH,
+			`Description must be ${PART_DESCRIPTION_MAX_LENGTH} characters or fewer`,
+		)
+		.default(""),
 });
 
 export const MobileQuickOrderSchema = z.object({

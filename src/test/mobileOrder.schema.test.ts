@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PART_DESCRIPTION_MAX_LENGTH } from "@/domain/order/constants";
 import { MobileQuickOrderSchema } from "@/schemas/mobileOrder.schema";
 
 describe("MobileQuickOrderSchema", () => {
@@ -65,6 +66,34 @@ describe("MobileQuickOrderSchema", () => {
 		});
 		expect(result.success).toBe(true);
 		expect(result.data?.parts).toHaveLength(0);
+	});
+
+	it("accepts and trims part descriptions up to PART_DESCRIPTION_MAX_LENGTH", () => {
+		const exactLimit = "D".repeat(PART_DESCRIPTION_MAX_LENGTH);
+		const result = MobileQuickOrderSchema.safeParse({
+			company: "Zeekr",
+			parts: [{ partNumber: "P100", description: `  ${exactLimit}  ` }],
+		});
+		expect(result.success).toBe(true);
+		expect(result.data?.parts[0]?.description).toBe(exactLimit);
+	});
+
+	it("rejects part descriptions exceeding PART_DESCRIPTION_MAX_LENGTH", () => {
+		const result = MobileQuickOrderSchema.safeParse({
+			company: "Zeekr",
+			parts: [
+				{
+					partNumber: "P100",
+					description: "D".repeat(PART_DESCRIPTION_MAX_LENGTH + 1),
+				},
+			],
+		});
+		expect(result.success).toBe(false);
+		if (!result.success) {
+			expect(result.error.issues[0]?.message).toBe(
+				`Description must be ${PART_DESCRIPTION_MAX_LENGTH} characters or fewer`,
+			);
+		}
 	});
 
 	it("all optional identity fields default to empty string", () => {

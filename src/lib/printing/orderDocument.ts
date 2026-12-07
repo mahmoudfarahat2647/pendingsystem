@@ -20,21 +20,33 @@ const escapeHtml = (value: unknown): string => {
  *
  * ## Features
  * - **VIN Grouping**: Automatically groups orders by vehicle (VIN) for organized processing
- * - **3-Column Grid**: Displays up to 18 parts per page (6 parts × 3 columns)
+ * - **2-Column Grid**: Displays up to 18 parts per page (2 columns × 9 rows) with automatic continuation pages
  * - **RTL Layout**: Arabic-first design with proper right-to-left text flow
  * - **Dual Typography**: Cairo font for Arabic, Inter for technical data (VIN, Part Numbers)
  * - **Signature Sections**: Dedicated approval areas for workshop manager and parts supervisor
  *
  * ## Document Structure
- * - Header: EiM branding + current date
+ * - Header: EiM branding + current date (with page indicator when a VIN spans multiple pages)
  * - Title: "نموذج طلب قطع غيار غير متوفرة"
  * - Customer/Vehicle Information Section
- * - Parts Grid (3 columns)
+ * - Parts Grid (2 columns)
  * - Footer: Notes, approval stamps, and signatures
  *
  * @author pendingsystem Development Team
  * @since 2025-12-25
  */
+
+export const PARTS_PER_ORDER_PAGE = 18;
+
+/**
+ * Normalizes whitespace in a printable part description and falls back to "-" when empty.
+ */
+export const formatPrintableDescription = (
+	value: string | null | undefined,
+): string => {
+	const normalized = (value ?? "").trim().replace(/\s+/g, " ");
+	return normalized || "-";
+};
 
 /**
  * Checks if a part is in stock based on its status.
@@ -75,7 +87,7 @@ export const buildOrderDocumentHtml = (
 	selected: PendingRow[],
 	now: Date = new Date(),
 ): string => {
-	// Group orders by VIN to generate one page per vehicle
+	// Group orders by VIN to generate page(s) per vehicle
 	const grouped: Record<string, PendingRow[]> = {};
 	selected.forEach((row) => {
 		const key = row.vin || "Unknown";
@@ -91,9 +103,10 @@ export const buildOrderDocumentHtml = (
 	});
 
 	// Build complete HTML document
-	let htmlContent = `
+	let htmlContent = `<!DOCTYPE html>
         <html>
         <head>
+            <meta charset="UTF-8">
             <title>Print Orders - Pending.Sys</title>
             <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
             <style>
@@ -103,6 +116,7 @@ export const buildOrderDocumentHtml = (
                 body { 
                     font-family: 'Cairo', sans-serif; 
                     direction: rtl; 
+                    line-height: 1.35;
                     margin: 0; 
                     padding: 0; 
                     color: #000; 
@@ -110,15 +124,21 @@ export const buildOrderDocumentHtml = (
                     print-color-adjust: exact;
                 }
                 
-                /* Page Container: Exact A4 dimensions */
+                /* Page Container: Exact A4 dimensions with flex flow for footer safety */
                 .page { 
-                    padding: 30px 40px; 
+                    padding: 22px 36px 10mm 36px; 
                     box-sizing: border-box; 
                     height: 297mm; 
                     width: 210mm;
-                    position: relative; 
                     background: #fff;
+                    display: flex;
+                    flex-direction: column;
+                    overflow: hidden;
                     page-break-after: always;
+                }
+
+                .page:last-child {
+                    page-break-after: auto;
                 }
                 
                 /* Header Styling */
@@ -126,7 +146,7 @@ export const buildOrderDocumentHtml = (
                     display: flex; 
                     justify-content: space-between; 
                     align-items: flex-start; 
-                    margin-bottom: 10px; 
+                    margin-bottom: 8px; 
                 }
                 
                 .logo-text { 
@@ -156,14 +176,15 @@ export const buildOrderDocumentHtml = (
                     text-align: center; 
                     font-weight: 900; 
                     font-size: 20px; 
-                    margin: 15px 0 20px 0; 
+                    line-height: 1.3;
+                    margin: 8px 0 10px 0; 
                     text-decoration: underline;
                     text-underline-offset: 6px;
                 }
 
                 /* Customer Information Section */
                 .customer-section {
-                    margin-bottom: 20px;
+                    margin-bottom: 10px;
                     display: flex;
                     flex-direction: column;
                 }
@@ -171,7 +192,7 @@ export const buildOrderDocumentHtml = (
                 .info-row {
                     display: flex;
                     align-items: baseline;
-                    padding: 3px 0;
+                    padding: 2px 0;
                 }
                 
                 .label { 
@@ -201,35 +222,35 @@ export const buildOrderDocumentHtml = (
                 .section-header {
                     font-size: 12px;
                     font-weight: 900;
-                    margin-bottom: 8px;
-                    margin-top: 10px;
+                    margin: 5px 0;
                     background: #f3f4f6;
-                    padding: 4px 10px;
+                    padding: 3px 10px;
                     border-radius: 4px;
                 }
 
-                /* Parts Grid: 3 columns × 6 rows */
+                /* Parts Grid: 2 columns × 9 rows sharing row tracks */
                 .parts-container { 
                     display: grid; 
-                    grid-template-columns: repeat(3, minmax(0, 1fr));
-                    gap: 20px;
-                    margin-top: 10px; 
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    column-gap: 24px;
+                    row-gap: 0;
+                    margin-top: 8px; 
                     width: 100%;
-                }
-                
-                .parts-col { 
-                    display: flex; 
-                    flex-direction: column;
-                    min-width: 0;
+                    align-content: start;
+                    flex: 1;
+                    min-height: 0;
                 }
                 
                 .part-item {
                     display: flex;
                     justify-content: space-between;
-                    align-items: center;
-                    gap: 6px;
+                    align-items: flex-start;
+                    gap: 8px;
                     padding: 4px 0;
-                    min-height: 26px;
+                    min-height: 28px;
+                    min-width: 0;
+                    border-bottom: 1px solid #e5e7eb;
+                    box-sizing: border-box;
                 }
 
                 .part-qty {
@@ -240,8 +261,9 @@ export const buildOrderDocumentHtml = (
                     color: #4b5563;
                     background: #f3f4f6;
                     border-radius: 3px;
-                    padding: 1px 5px;
-                    min-width: 18px;
+                    padding: 2px 5px;
+                    min-width: 20px;
+                    margin-top: 2px;
                     text-align: center;
                     box-sizing: border-box;
                     direction: ltr;
@@ -257,41 +279,53 @@ export const buildOrderDocumentHtml = (
                 }
                 
                 .part-desc {
-                    font-size: 14px;
+                    font-size: 13px;
                     font-weight: 800;
-                    flex: 1;
+                    line-height: 21px;
+                    flex: 1 1 0%;
                     min-width: 0;
-                    white-space: nowrap;
+                    text-align: right;
+                    unicode-bidi: isolate;
+                    overflow-wrap: anywhere;
+                    word-break: break-word;
+                    display: -webkit-box;
+                    -webkit-box-orient: vertical;
+                    -webkit-line-clamp: 2;
+                    max-height: 42px;
                     overflow: hidden;
-                    text-overflow: ellipsis;
                 }
 
                 .part-num {
                     font-family: 'Inter', monospace;
                     font-weight: 800;
-                    font-size: 16px;
+                    font-size: 14px;
+                    line-height: 21px;
                     direction: ltr;
+                    unicode-bidi: isolate;
+                    text-align: left;
                     white-space: nowrap;
                     flex-shrink: 0;
+                    max-width: 150px;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
                 }
 
                 /* Footer Section: Signatures and Approvals */
                 .footer { 
-                    position: absolute;
-                    bottom: 40mm;
-                    left: 40px;
-                    right: 40px;
+                    margin-top: auto;
+                    padding-top: 10px;
+                    flex-shrink: 0;
                 }
                 
                 .engineer-name {
                     font-weight: 900;
                     font-size: 13px;
-                    margin-bottom: 20px;
+                    margin-bottom: 10px;
                     text-align: left;
                 }
                 
                 .note-line {
-                    margin-bottom: 15px;
+                    margin-bottom: 10px;
                     font-size: 11px;
                     font-weight: 700;
                 }
@@ -299,7 +333,7 @@ export const buildOrderDocumentHtml = (
                 .signatures {
                     display: flex;
                     justify-content: space-between;
-                    margin-top: 40px;
+                    margin-top: 24px;
                     font-weight: 900;
                     font-size: 12px;
                 }
@@ -308,35 +342,37 @@ export const buildOrderDocumentHtml = (
         <body>
     `;
 
-	// Generate page content for each VIN
-	Object.keys(grouped).forEach((vin) => {
-		const rows = grouped[vin];
-		const info = rows[0];
-
-		// Distribute parts across 3 columns (6 items per column)
-		const rowsPerCol = 6;
-		const col1 = rows.slice(0, rowsPerCol);
-		const col2 = rows.slice(rowsPerCol, rowsPerCol * 2);
-		const col3 = rows.slice(rowsPerCol * 2, rowsPerCol * 3);
-
-		// Helper function to render a single part item
-		const renderPart = (p: PendingRow) => {
-			const inStock = isPartInStock(p.status);
-			// Label icon SVG matching user preference
-			const labelIcon = `<svg width="12" height="12" viewBox="0 0 24 24" fill="black" style="display:inline-block; vertical-align:middle; margin-left:4px;"><path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/></svg>`;
-			const indicator = inStock ? labelIcon : "";
-			const quantity = resolvePartQuantity(p);
-			const qtyClass = quantity > 1 ? "part-qty part-qty-multi" : "part-qty";
-			const partDescription = escapeHtml(p.description || "-");
-			const partNumber = escapeHtml(p.partNumber || "-");
-			return `
+	// Helper function to render a single part item
+	const renderPart = (p: PendingRow) => {
+		const inStock = isPartInStock(p.status);
+		// Label icon SVG matching user preference
+		const labelIcon = `<svg width="12" height="12" viewBox="0 0 24 24" fill="black" style="display:inline-block; vertical-align:middle; margin-left:4px;"><path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/></svg>`;
+		const indicator = inStock ? labelIcon : "";
+		const quantity = resolvePartQuantity(p);
+		const qtyClass = quantity > 1 ? "part-qty part-qty-multi" : "part-qty";
+		const partDescription = escapeHtml(
+			formatPrintableDescription(p.description),
+		);
+		const normalizedPartNumber =
+			(p.partNumber ?? "").trim().replace(/\s+/g, " ") || "-";
+		const partNumber = escapeHtml(normalizedPartNumber);
+		return `
             <div class="part-item">
                 <span class="${qtyClass}">${quantity}</span>
                 <span class="part-desc" style="${inStock ? "font-weight: 900;" : ""}">${indicator}${partDescription}</span>
                 <span class="part-num">${partNumber}</span>
             </div>
         `;
-		};
+	};
+
+	// Generate page content for each VIN (chunked to PARTS_PER_ORDER_PAGE items per page)
+	Object.keys(grouped).forEach((vin) => {
+		const rows = grouped[vin];
+		const info = rows[0];
+		const totalPages = Math.max(
+			1,
+			Math.ceil(rows.length / PARTS_PER_ORDER_PAGE),
+		);
 
 		const customerName = escapeHtml(info.customerName || "-");
 		const sabNumber = escapeHtml(info.sabNumber || "-");
@@ -344,14 +380,22 @@ export const buildOrderDocumentHtml = (
 		const vinValue = escapeHtml(info.vin || "-");
 		const repairSystem = escapeHtml(info.repairSystem || "-");
 
-		htmlContent += `
+		for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
+			const pageRows = rows.slice(
+				pageIndex * PARTS_PER_ORDER_PAGE,
+				(pageIndex + 1) * PARTS_PER_ORDER_PAGE,
+			);
+			const pageIndicator =
+				totalPages > 1 ? ` (${pageIndex + 1}/${totalPages})` : "";
+
+			htmlContent += `
             <div class="page">
                 <div class="header">
                     <div>
                         <div class="logo-text">EiM</div>
                         <div class="logo-sub">EGYPTIAN INTERNATIONAL MOTORS</div>
                     </div>
-                    <div class="date">${formattedDate}</div>
+                    <div class="date">${formattedDate}${pageIndicator}</div>
                 </div>
                 
                 <div class="main-title">نموذج طلب قطع غيار غير متوفرة</div>
@@ -367,9 +411,7 @@ export const buildOrderDocumentHtml = (
 
                 <div class="section-header">الأجزاء المطلوبة</div>
                 <div class="parts-container">
-                    <div class="parts-col">${col1.map(renderPart).join("")}</div>
-                    <div class="parts-col">${col2.map(renderPart).join("")}</div>
-                    <div class="parts-col">${col3.map(renderPart).join("")}</div>
+                    ${pageRows.map(renderPart).join("")}
                 </div>
 
                 <div class="footer">
@@ -386,6 +428,7 @@ export const buildOrderDocumentHtml = (
                 </div>
             </div>
         `;
+		}
 	});
 
 	htmlContent += `</body></html>`;
@@ -400,8 +443,7 @@ export const buildOrderDocumentHtml = (
  * @returns {void}
  *
  * @remarks
- * - Each unique VIN generates a separate page
- * - Maximum 18 parts per page (dictated by 3-column × 6-row grid)
+ * - Each unique VIN generates one or more pages (up to 18 parts per page in a 2-column × 9-row grid)
  * - Documents open in new window for isolated printing
  *
  * @example
