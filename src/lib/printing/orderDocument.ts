@@ -54,7 +54,7 @@ const parsePositiveInt = (value: unknown): number | null =>
 		? value
 		: null;
 
-type PrintablePartQuantitySource = {
+export type PrintablePartQuantitySource = {
 	quantity?: number | null;
 	parts?: ReadonlyArray<Pick<PartEntry, "quantity">>;
 };

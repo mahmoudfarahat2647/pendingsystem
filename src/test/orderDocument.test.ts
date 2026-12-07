@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	buildOrderDocumentHtml,
 	printOrderDocument,
@@ -84,6 +84,9 @@ describe("resolvePartQuantity", () => {
 		expect(resolvePartQuantity({ quantity: 0, parts })).toBe(4);
 		expect(resolvePartQuantity({ quantity: -2, parts })).toBe(4);
 		expect(resolvePartQuantity({ quantity: Number.NaN, parts })).toBe(4);
+		expect(
+			resolvePartQuantity({ quantity: Number.POSITIVE_INFINITY, parts }),
+		).toBe(4);
 		expect(resolvePartQuantity({ quantity: 2.5, parts })).toBe(4);
 		expect(resolvePartQuantity({ quantity: undefined, parts })).toBe(4);
 		expect(resolvePartQuantity({ quantity: null, parts })).toBe(4);
@@ -101,7 +104,7 @@ describe("resolvePartQuantity", () => {
 });
 
 describe("buildOrderDocumentHtml", () => {
-	const fixedDate = new Date("2026-12-07T10:00:00Z");
+	const fixedDate = new Date(2026, 11, 7, 12, 0, 0);
 
 	it("renders the quantity badge on the right (first child in RTL) before description and part number", () => {
 		const singleQtyRow = createMockRow("1", {
@@ -200,13 +203,38 @@ describe("buildOrderDocumentHtml", () => {
 		expect(pageCount).toBe(2);
 		expect(html).toContain("December 7, 2026");
 	});
+
+	it("renders in-stock SVG indicator inside part-desc after the quantity badge", () => {
+		const inStockRow = createMockRow("1", {
+			status: "Arrived",
+			description: "Air Filter",
+			partNumber: "AF-900",
+			quantity: 3,
+		});
+
+		const html = buildOrderDocumentHtml([inStockRow], fixedDate);
+		const qtyTag = '<span class="part-qty part-qty-multi">3</span>';
+		const qtyIdx = html.indexOf(qtyTag);
+		const descStart = html.indexOf('<span class="part-desc"', qtyIdx);
+		const svgIdx = html.indexOf("<svg", descStart);
+		const descTextIdx = html.indexOf("Air Filter", svgIdx);
+
+		expect(qtyIdx).toBeGreaterThan(-1);
+		expect(descStart).toBeGreaterThan(qtyIdx);
+		expect(svgIdx).toBeGreaterThan(descStart);
+		expect(descTextIdx).toBeGreaterThan(svgIdx);
+	});
 });
 
 describe("printOrderDocument", () => {
+	let originalOpenDescriptor: PropertyDescriptor | undefined;
+
 	beforeEach(() => {
 		vi.clearAllMocks();
+		originalOpenDescriptor = Object.getOwnPropertyDescriptor(window, "open");
 		Object.defineProperty(window, "open", {
 			value: mockWindowOpen,
+			configurable: true,
 			writable: true,
 		});
 
@@ -221,6 +249,13 @@ describe("printOrderDocument", () => {
 		});
 	});
 
+	afterEach(() => {
+		if (originalOpenDescriptor) {
+			Object.defineProperty(window, "open", originalOpenDescriptor);
+		}
+		vi.restoreAllMocks();
+	});
+
 	it("alerts and skips printing when selection is empty", () => {
 		const mockAlert = vi.spyOn(window, "alert").mockImplementation(() => {});
 
@@ -228,8 +263,6 @@ describe("printOrderDocument", () => {
 
 		expect(mockAlert).toHaveBeenCalledWith("Please select orders to print.");
 		expect(mockWindowOpen).not.toHaveBeenCalled();
-
-		mockAlert.mockRestore();
 	});
 
 	it("handles blocked popup window gracefully", () => {
