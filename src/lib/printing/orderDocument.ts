@@ -1,4 +1,4 @@
-import type { PendingRow } from "@/types";
+import type { PartEntry, PendingRow } from "@/types";
 
 const escapeHtml = (value: unknown): string => {
 	const normalized = value == null ? "" : String(value);
@@ -37,24 +37,6 @@ const escapeHtml = (value: unknown): string => {
  */
 
 /**
- * Prints spare parts order documents grouped by VIN
- *
- * @param {PendingRow[]} selected - Array of selected pending rows to print
- * @returns {void}
- *
- * @remarks
- * - Each unique VIN generates a separate page
- * - Maximum 18 parts per page (dictated by 3-column × 6-row grid)
- * - Documents open in new window for isolated printing
- *
- * @example
- * ```typescript
- * // Print orders for selected rows
- * const selectedOrders = [...];
- * printOrderDocument(selectedOrders);
- * ```
- */
-/**
  * Checks if a part is in stock based on its status.
  *
  * @param {string} [status] - The status label of the part
@@ -67,13 +49,32 @@ const isPartInStock = (status?: string): boolean => {
 	return inStockStatuses.includes(normalized);
 };
 
-export const printOrderDocument = (selected: PendingRow[]): void => {
-	// Validation: Ensure orders are selected
-	if (selected.length === 0) {
-		alert("Please select orders to print.");
-		return;
-	}
+const parsePositiveInt = (value: unknown): number | null =>
+	typeof value === "number" && Number.isInteger(value) && value > 0
+		? value
+		: null;
 
+type PrintablePartQuantitySource = {
+	quantity?: number | null;
+	parts?: ReadonlyArray<Pick<PartEntry, "quantity">>;
+};
+
+/**
+ * Resolves a validated positive integer quantity for a printable part row.
+ * Falls back to the first part entry quantity, then to 1.
+ */
+export const resolvePartQuantity = (row: PrintablePartQuantitySource): number =>
+	parsePositiveInt(row.quantity) ??
+	parsePositiveInt(row.parts?.[0]?.quantity) ??
+	1;
+
+/**
+ * Builds the standalone A4 HTML document for printing spare parts orders grouped by VIN.
+ */
+export const buildOrderDocumentHtml = (
+	selected: PendingRow[],
+	now: Date = new Date(),
+): string => {
 	// Group orders by VIN to generate one page per vehicle
 	const grouped: Record<string, PendingRow[]> = {};
 	selected.forEach((row) => {
@@ -82,9 +83,12 @@ export const printOrderDocument = (selected: PendingRow[]): void => {
 		grouped[key].push(row);
 	});
 
-	// Open new window for print-isolated context
-	const printWindow = window.open("", "_blank");
-	if (!printWindow) return;
+	const formattedDate = now.toLocaleDateString("en-US", {
+		weekday: "long",
+		year: "numeric",
+		month: "long",
+		day: "numeric",
+	});
 
 	// Build complete HTML document
 	let htmlContent = `
@@ -102,7 +106,8 @@ export const printOrderDocument = (selected: PendingRow[]): void => {
                     margin: 0; 
                     padding: 0; 
                     color: #000; 
-                    -webkit-print-color-adjust: exact; 
+                    -webkit-print-color-adjust: exact;
+                    print-color-adjust: exact;
                 }
                 
                 /* Page Container: Exact A4 dimensions */
@@ -206,7 +211,7 @@ export const printOrderDocument = (selected: PendingRow[]): void => {
                 /* Parts Grid: 3 columns × 6 rows */
                 .parts-container { 
                     display: grid; 
-                    grid-template-columns: repeat(3, 1fr);
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
                     gap: 20px;
                     margin-top: 10px; 
                     width: 100%;
@@ -214,22 +219,48 @@ export const printOrderDocument = (selected: PendingRow[]): void => {
                 
                 .parts-col { 
                     display: flex; 
-                    flex-direction: column; 
+                    flex-direction: column;
+                    min-width: 0;
                 }
                 
                 .part-item {
                     display: flex;
                     justify-content: space-between;
-                    align-items: baseline;
+                    align-items: center;
+                    gap: 6px;
                     padding: 4px 0;
                     min-height: 26px;
+                }
+
+                .part-qty {
+                    font-family: 'Inter', monospace;
+                    font-size: 11px;
+                    font-weight: 700;
+                    line-height: 1.2;
+                    color: #4b5563;
+                    background: #f3f4f6;
+                    border-radius: 3px;
+                    padding: 1px 5px;
+                    min-width: 18px;
+                    text-align: center;
+                    box-sizing: border-box;
+                    direction: ltr;
+                    unicode-bidi: isolate;
+                    white-space: nowrap;
+                    flex-shrink: 0;
+                }
+
+                .part-qty-multi {
+                    background: #e5e7eb;
+                    color: #000;
+                    font-weight: 900;
                 }
                 
                 .part-desc {
                     font-size: 14px;
                     font-weight: 800;
                     flex: 1;
-                    padding-left: 8px;
+                    min-width: 0;
                     white-space: nowrap;
                     overflow: hidden;
                     text-overflow: ellipsis;
@@ -241,6 +272,7 @@ export const printOrderDocument = (selected: PendingRow[]): void => {
                     font-size: 16px;
                     direction: ltr;
                     white-space: nowrap;
+                    flex-shrink: 0;
                 }
 
                 /* Footer Section: Signatures and Approvals */
@@ -293,10 +325,13 @@ export const printOrderDocument = (selected: PendingRow[]): void => {
 			// Label icon SVG matching user preference
 			const labelIcon = `<svg width="12" height="12" viewBox="0 0 24 24" fill="black" style="display:inline-block; vertical-align:middle; margin-left:4px;"><path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/></svg>`;
 			const indicator = inStock ? labelIcon : "";
+			const quantity = resolvePartQuantity(p);
+			const qtyClass = quantity > 1 ? "part-qty part-qty-multi" : "part-qty";
 			const partDescription = escapeHtml(p.description || "-");
 			const partNumber = escapeHtml(p.partNumber || "-");
 			return `
             <div class="part-item">
+                <span class="${qtyClass}">${quantity}</span>
                 <span class="part-desc" style="${inStock ? "font-weight: 900;" : ""}">${indicator}${partDescription}</span>
                 <span class="part-num">${partNumber}</span>
             </div>
@@ -316,7 +351,7 @@ export const printOrderDocument = (selected: PendingRow[]): void => {
                         <div class="logo-text">EiM</div>
                         <div class="logo-sub">EGYPTIAN INTERNATIONAL MOTORS</div>
                     </div>
-                    <div class="date">${new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</div>
+                    <div class="date">${formattedDate}</div>
                 </div>
                 
                 <div class="main-title">نموذج طلب قطع غيار غير متوفرة</div>
@@ -354,6 +389,40 @@ export const printOrderDocument = (selected: PendingRow[]): void => {
 	});
 
 	htmlContent += `</body></html>`;
+
+	return htmlContent;
+};
+
+/**
+ * Prints spare parts order documents grouped by VIN
+ *
+ * @param {PendingRow[]} selected - Array of selected pending rows to print
+ * @returns {void}
+ *
+ * @remarks
+ * - Each unique VIN generates a separate page
+ * - Maximum 18 parts per page (dictated by 3-column × 6-row grid)
+ * - Documents open in new window for isolated printing
+ *
+ * @example
+ * ```typescript
+ * // Print orders for selected rows
+ * const selectedOrders = [...];
+ * printOrderDocument(selectedOrders);
+ * ```
+ */
+export const printOrderDocument = (selected: PendingRow[]): void => {
+	// Validation: Ensure orders are selected
+	if (selected.length === 0) {
+		alert("Please select orders to print.");
+		return;
+	}
+
+	// Open new window for print-isolated context
+	const printWindow = window.open("", "_blank");
+	if (!printWindow) return;
+
+	const htmlContent = buildOrderDocumentHtml(selected);
 
 	// Inject HTML and trigger print
 	printWindow.document.write(htmlContent);
