@@ -103,9 +103,10 @@ export const buildOrderDocumentHtml = (
 	});
 
 	// Build complete HTML document
-	let htmlContent = `
+	let htmlContent = `<!DOCTYPE html>
         <html>
         <head>
+            <meta charset="UTF-8">
             <title>Print Orders - Pending.Sys</title>
             <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
             <style>
@@ -115,6 +116,7 @@ export const buildOrderDocumentHtml = (
                 body { 
                     font-family: 'Cairo', sans-serif; 
                     direction: rtl; 
+                    line-height: 1.35;
                     margin: 0; 
                     padding: 0; 
                     color: #000; 
@@ -124,7 +126,7 @@ export const buildOrderDocumentHtml = (
                 
                 /* Page Container: Exact A4 dimensions with flex flow for footer safety */
                 .page { 
-                    padding: 28px 36px 16mm 36px; 
+                    padding: 22px 36px 10mm 36px; 
                     box-sizing: border-box; 
                     height: 297mm; 
                     width: 210mm;
@@ -174,14 +176,15 @@ export const buildOrderDocumentHtml = (
                     text-align: center; 
                     font-weight: 900; 
                     font-size: 20px; 
-                    margin: 10px 0 14px 0; 
+                    line-height: 1.3;
+                    margin: 8px 0 10px 0; 
                     text-decoration: underline;
                     text-underline-offset: 6px;
                 }
 
                 /* Customer Information Section */
                 .customer-section {
-                    margin-bottom: 12px;
+                    margin-bottom: 10px;
                     display: flex;
                     flex-direction: column;
                 }
@@ -189,7 +192,7 @@ export const buildOrderDocumentHtml = (
                 .info-row {
                     display: flex;
                     align-items: baseline;
-                    padding: 3px 0;
+                    padding: 2px 0;
                 }
                 
                 .label { 
@@ -219,10 +222,9 @@ export const buildOrderDocumentHtml = (
                 .section-header {
                     font-size: 12px;
                     font-weight: 900;
-                    margin-bottom: 6px;
-                    margin-top: 6px;
+                    margin: 5px 0;
                     background: #f3f4f6;
-                    padding: 4px 10px;
+                    padding: 3px 10px;
                     border-radius: 4px;
                 }
 
@@ -244,7 +246,7 @@ export const buildOrderDocumentHtml = (
                     justify-content: space-between;
                     align-items: flex-start;
                     gap: 8px;
-                    padding: 5px 0;
+                    padding: 4px 0;
                     min-height: 28px;
                     min-width: 0;
                     border-bottom: 1px solid #e5e7eb;
@@ -261,7 +263,7 @@ export const buildOrderDocumentHtml = (
                     border-radius: 3px;
                     padding: 2px 5px;
                     min-width: 20px;
-                    margin-top: 1px;
+                    margin-top: 2px;
                     text-align: center;
                     box-sizing: border-box;
                     direction: ltr;
@@ -279,7 +281,7 @@ export const buildOrderDocumentHtml = (
                 .part-desc {
                     font-size: 13px;
                     font-weight: 800;
-                    line-height: 18px;
+                    line-height: 21px;
                     flex: 1 1 0%;
                     min-width: 0;
                     text-align: right;
@@ -289,7 +291,7 @@ export const buildOrderDocumentHtml = (
                     display: -webkit-box;
                     -webkit-box-orient: vertical;
                     -webkit-line-clamp: 2;
-                    max-height: 36px;
+                    max-height: 42px;
                     overflow: hidden;
                 }
 
@@ -297,7 +299,7 @@ export const buildOrderDocumentHtml = (
                     font-family: 'Inter', monospace;
                     font-weight: 800;
                     font-size: 14px;
-                    line-height: 18px;
+                    line-height: 21px;
                     direction: ltr;
                     unicode-bidi: isolate;
                     text-align: left;
@@ -311,19 +313,19 @@ export const buildOrderDocumentHtml = (
                 /* Footer Section: Signatures and Approvals */
                 .footer { 
                     margin-top: auto;
-                    padding-top: 12px;
+                    padding-top: 10px;
                     flex-shrink: 0;
                 }
                 
                 .engineer-name {
                     font-weight: 900;
                     font-size: 13px;
-                    margin-bottom: 14px;
+                    margin-bottom: 10px;
                     text-align: left;
                 }
                 
                 .note-line {
-                    margin-bottom: 12px;
+                    margin-bottom: 10px;
                     font-size: 11px;
                     font-weight: 700;
                 }
@@ -331,7 +333,7 @@ export const buildOrderDocumentHtml = (
                 .signatures {
                     display: flex;
                     justify-content: space-between;
-                    margin-top: 32px;
+                    margin-top: 24px;
                     font-weight: 900;
                     font-size: 12px;
                 }

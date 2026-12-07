@@ -51,7 +51,7 @@ export function buildInitialParts(selectedRows: PendingRow[]): PartEntry[] {
 	return selectedRows.map((row) => ({
 		id: generateId(),
 		partNumber: row.partNumber || "",
-		description: row.description || "",
+		description: (row.description || "").trim(),
 		quantity: row.quantity ?? 1,
 		rowId: row.id,
 	}));

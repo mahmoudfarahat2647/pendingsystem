@@ -9,6 +9,7 @@ import type {
 } from "ag-grid-community";
 import { format } from "date-fns";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { PART_DESCRIPTION_MAX_LENGTH } from "@/domain/order/constants";
 import { getEffectiveNoteHistory } from "@/domain/order/orderWorkflow";
 import { useAppStore } from "@/store/useStore";
@@ -163,10 +164,22 @@ export const getBaseColumns = (
 		cellEditorParams: {
 			maxLength: PART_DESCRIPTION_MAX_LENGTH,
 		},
-		valueParser: (params: ValueParserParams<PendingRow>) =>
-			typeof params.newValue === "string"
-				? params.newValue.trim().slice(0, PART_DESCRIPTION_MAX_LENGTH)
-				: params.newValue,
+		valueParser: (params: ValueParserParams<PendingRow>) => {
+			if (typeof params.newValue !== "string") {
+				return params.newValue;
+			}
+			if (params.newValue === params.oldValue) {
+				return params.oldValue;
+			}
+			const trimmed = params.newValue.trim();
+			if (trimmed.length > PART_DESCRIPTION_MAX_LENGTH) {
+				toast.error(
+					`Part description must be ${PART_DESCRIPTION_MAX_LENGTH} characters or fewer.`,
+				);
+				return params.oldValue;
+			}
+			return trimmed;
+		},
 	},
 	{
 		headerName: "REPAIR SYSTEM",

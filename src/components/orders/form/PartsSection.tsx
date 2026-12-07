@@ -217,9 +217,13 @@ export const PartsSection = ({
 										const trimmedDescLen = part.description.trim().length;
 										const isDescriptionOverLimit =
 											trimmedDescLen > PART_DESCRIPTION_MAX_LENGTH;
+										const displayDescLen =
+											!isDescriptionOverLimit &&
+											part.description.length > PART_DESCRIPTION_MAX_LENGTH
+												? trimmedDescLen
+												: part.description.length;
 										const showDescriptionCounter =
-											part.description.length >=
-												PART_DESCRIPTION_MAX_LENGTH - 10 ||
+											displayDescLen >= PART_DESCRIPTION_MAX_LENGTH - 10 ||
 											isDescriptionOverLimit;
 										return (
 											<motion.div
@@ -351,14 +355,13 @@ export const PartsSection = ({
 																<span
 																	className={cn(
 																		"text-[9px] font-mono",
-																		part.description.length >=
+																		displayDescLen >=
 																			PART_DESCRIPTION_MAX_LENGTH
 																			? "text-amber-600 dark:text-amber-400 font-bold"
 																			: "text-slate-500 dark:text-slate-400",
 																	)}
 																>
-																	{part.description.length}/
-																	{PART_DESCRIPTION_MAX_LENGTH}
+																	{displayDescLen}/{PART_DESCRIPTION_MAX_LENGTH}
 																</span>
 															</div>
 														)
@@ -376,24 +379,28 @@ export const PartsSection = ({
 																</span>
 															</div>
 															{partValidationWarnings[part.id].type ===
-																"mismatch" && (
-																<Button
-																	type="button"
-																	variant="ghost"
-																	size="icon"
-																	className="h-5 w-5 rounded-md hover:bg-red-500/20 text-red-500"
-																	onClick={() =>
-																		onPartChange(
-																			part.id,
-																			"description",
-																			partValidationWarnings[part.id].value,
-																		)
-																	}
-																	title="Apply existing name"
-																>
-																	<CheckCircle2 className="h-3 w-3" />
-																</Button>
-															)}
+																"mismatch" &&
+																partValidationWarnings[part.id].value.trim()
+																	.length <= PART_DESCRIPTION_MAX_LENGTH && (
+																	<Button
+																		type="button"
+																		variant="ghost"
+																		size="icon"
+																		className="h-5 w-5 rounded-md hover:bg-red-500/20 text-red-500"
+																		onClick={() =>
+																			onPartChange(
+																				part.id,
+																				"description",
+																				partValidationWarnings[
+																					part.id
+																				].value.trim(),
+																			)
+																		}
+																		title="Apply existing name"
+																	>
+																		<CheckCircle2 className="h-3 w-3" />
+																	</Button>
+																)}
 														</div>
 													)}
 												</div>

@@ -2,19 +2,25 @@ import { render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { HTMLAttributes, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { buildInitialParts } from "@/components/orders/form/hooks/useOrderForm/orderFormUtils";
 import { useOrderSubmit } from "@/components/orders/form/hooks/useOrderForm/useOrderSubmit";
+import { useOrderValidation } from "@/components/orders/form/hooks/useOrderForm/useOrderValidation";
 import { PartsSection } from "@/components/orders/form/PartsSection";
 import type { FormData } from "@/components/orders/form/types";
 import { PART_DESCRIPTION_MAX_LENGTH } from "@/domain/order/constants";
-import type { PartEntry } from "@/types";
+import type { PartEntry, PendingRow } from "@/types";
 
-const mocks = vi.hoisted(() => ({
-	toastSuccess: vi.fn(),
-	toastWarning: vi.fn(),
-	toastError: vi.fn(),
-	clearCurrentEditVin: vi.fn(),
-	updateAppSettingsMutate: vi.fn(),
-}));
+const mocks = vi.hoisted(() => {
+	const ordersMainRows: PendingRow[] = [];
+	return {
+		toastSuccess: vi.fn(),
+		toastWarning: vi.fn(),
+		toastError: vi.fn(),
+		clearCurrentEditVin: vi.fn(),
+		updateAppSettingsMutate: vi.fn(),
+		ordersMainRows,
+	};
+});
 
 vi.mock("sonner", () => ({
 	toast: {
@@ -59,14 +65,22 @@ vi.mock("@/hooks/mutations/useUpdateAppSettingsMutation", () => ({
 	}),
 }));
 
+vi.mock("@/hooks/queries/useOrdersQuery", () => ({
+	useOrdersQuery: (stage: string) => ({
+		data: stage === "main" ? mocks.ordersMainRows : [],
+	}),
+}));
+
 vi.mock("@/store/useStore", () => ({
 	useAppStore: (
 		selector: (state: {
 			clearCurrentEditVin: typeof mocks.clearCurrentEditVin;
+			beastModeTriggers: Record<string, number>;
 		}) => unknown,
 	) =>
 		selector({
 			clearCurrentEditVin: mocks.clearCurrentEditVin,
+			beastModeTriggers: {},
 		}),
 }));
 
@@ -99,7 +113,7 @@ function renderPartsSection(
 			onPartChange={vi.fn()}
 			onQuantityChange={vi.fn()}
 			onCheckDuplicate={vi.fn(async () => {})}
-			onBulkImport={vi.fn()}
+			onBulkImport={vi.fn<(parts: PartEntry[]) => void>()}
 			partValidationWarnings={{}}
 			formData={baseFormData}
 			onFieldChange={vi.fn()}
@@ -114,6 +128,7 @@ function renderPartsSection(
 describe("PartsSection description length constraints", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.ordersMainRows = [];
 	});
 
 	it("sets maxLength to PART_DESCRIPTION_MAX_LENGTH on the description input", () => {
@@ -127,7 +142,7 @@ describe("PartsSection description length constraints", () => {
 		expect(input).not.toHaveAttribute("aria-invalid");
 	});
 
-	it("shows a near-limit counter starting at 40 characters and hides it below 40", () => {
+	it("shows the counter at exact 40 characters and hides it at exact 39 characters", () => {
 		const { rerender } = renderPartsSection({
 			parts: [
 				{
@@ -149,7 +164,7 @@ describe("PartsSection description length constraints", () => {
 					{
 						id: "part-1",
 						partNumber: "PN-100",
-						description: "D".repeat(PART_DESCRIPTION_MAX_LENGTH - 8),
+						description: "D".repeat(PART_DESCRIPTION_MAX_LENGTH - 10),
 						quantity: 1,
 					},
 				]}
@@ -158,7 +173,7 @@ describe("PartsSection description length constraints", () => {
 				onPartChange={vi.fn()}
 				onQuantityChange={vi.fn()}
 				onCheckDuplicate={vi.fn(async () => {})}
-				onBulkImport={vi.fn()}
+				onBulkImport={vi.fn<(parts: PartEntry[]) => void>()}
 				partValidationWarnings={{}}
 				formData={baseFormData}
 				onFieldChange={vi.fn()}
@@ -168,11 +183,37 @@ describe("PartsSection description length constraints", () => {
 			/>,
 		);
 
+		const counter = screen.getByText(
+			`${PART_DESCRIPTION_MAX_LENGTH - 10}/${PART_DESCRIPTION_MAX_LENGTH}`,
+		);
+		expect(counter).toBeInTheDocument();
+		expect(counter).toHaveClass("text-slate-500", "dark:text-slate-400");
+		expect(counter).not.toHaveClass("text-amber-600");
+	});
+
+	it("displays trimmedDescLen and non-amber classes for a whitespace-padded 49-char legacy description", () => {
+		const paddedFortyNine = `   ${"D".repeat(49)}   `;
+		renderPartsSection({
+			parts: [
+				{
+					id: "part-1",
+					partNumber: "PN-100",
+					description: paddedFortyNine,
+					quantity: 1,
+				},
+			],
+		});
+
 		expect(
-			screen.getByText(
-				`${PART_DESCRIPTION_MAX_LENGTH - 8}/${PART_DESCRIPTION_MAX_LENGTH}`,
-			),
-		).toBeInTheDocument();
+			screen.queryByText(`55/${PART_DESCRIPTION_MAX_LENGTH}`),
+		).not.toBeInTheDocument();
+		const counter = screen.getByText(`49/${PART_DESCRIPTION_MAX_LENGTH}`);
+		expect(counter).toBeInTheDocument();
+		expect(counter).toHaveClass("text-slate-500", "dark:text-slate-400");
+		expect(counter).not.toHaveClass("text-amber-600");
+		expect(screen.getByPlaceholderText("Description")).not.toHaveAttribute(
+			"aria-invalid",
+		);
 	});
 
 	it("renders inline red error and aria-invalid when trimmed description exceeds PART_DESCRIPTION_MAX_LENGTH", () => {
@@ -200,9 +241,93 @@ describe("PartsSection description length constraints", () => {
 		).toBeInTheDocument();
 	});
 
+	it("hides Apply existing name when mismatch warning value exceeds PART_DESCRIPTION_MAX_LENGTH and trims when applying <=50-char values", async () => {
+		const user = userEvent.setup();
+		const onPartChange = vi.fn();
+		const overLimitWarning = "X".repeat(PART_DESCRIPTION_MAX_LENGTH + 1);
+
+		const { rerender } = renderPartsSection({
+			onPartChange,
+			partValidationWarnings: {
+				"part-1": { type: "mismatch", value: overLimitWarning },
+			},
+		});
+
+		expect(
+			screen.getByText(`Existing Name: "${overLimitWarning}"`),
+		).toBeInTheDocument();
+		expect(screen.queryByTitle("Apply existing name")).not.toBeInTheDocument();
+
+		rerender(
+			<PartsSection
+				parts={[
+					{ id: "part-1", partNumber: "PN-100", description: "", quantity: 1 },
+				]}
+				onAddPart={vi.fn()}
+				onRemovePart={vi.fn()}
+				onPartChange={onPartChange}
+				onQuantityChange={vi.fn()}
+				onCheckDuplicate={vi.fn(async () => {})}
+				onBulkImport={vi.fn<(parts: PartEntry[]) => void>()}
+				partValidationWarnings={{
+					"part-1": { type: "mismatch", value: "  Valid Existing Name  " },
+				}}
+				formData={baseFormData}
+				onFieldChange={vi.fn()}
+				isEditMode={false}
+				validationMode="easy"
+				descriptionRefs={{ current: [] }}
+			/>,
+		);
+
+		const applyButton = screen.getByTitle("Apply existing name");
+		expect(applyButton).toBeInTheDocument();
+		await user.click(applyButton);
+
+		expect(onPartChange).toHaveBeenCalledWith(
+			"part-1",
+			"description",
+			"Valid Existing Name",
+		);
+	});
+
+	it("imports <=50-char descriptions via bulk import with toast.success and no toast.warning", async () => {
+		const user = userEvent.setup();
+		const onBulkImport = vi.fn<(parts: PartEntry[]) => void>();
+		const { container } = renderPartsSection({ onBulkImport });
+
+		const bulkToggleButton = container
+			.querySelector("svg.lucide-file-spreadsheet")
+			?.closest("button");
+		expect(bulkToggleButton).toBeInstanceOf(HTMLButtonElement);
+		if (!bulkToggleButton) {
+			throw new Error("Bulk import toggle button not found");
+		}
+		await user.click(bulkToggleButton);
+
+		const textarea = screen.getByPlaceholderText(
+			"Paste your part list here...",
+		);
+		const exactFifty = "B".repeat(PART_DESCRIPTION_MAX_LENGTH);
+		await user.clear(textarea);
+		await user.type(textarea, `PN-101\tFront Brake Pad\nPN-102\t${exactFifty}`);
+
+		await user.click(
+			screen.getByRole("button", { name: /import parsed data/i }),
+		);
+
+		expect(onBulkImport).toHaveBeenCalledTimes(1);
+		const imported = onBulkImport.mock.calls[0]?.[0];
+		expect(imported).toHaveLength(2);
+		expect(imported?.[0]?.description).toBe("Front Brake Pad");
+		expect(imported?.[1]?.description).toBe(exactFifty);
+		expect(mocks.toastSuccess).toHaveBeenCalledWith("2 parts imported");
+		expect(mocks.toastWarning).not.toHaveBeenCalled();
+	});
+
 	it("normalizes whitespace and warns on bulk import when any imported description exceeds PART_DESCRIPTION_MAX_LENGTH", async () => {
 		const user = userEvent.setup();
-		const onBulkImport = vi.fn();
+		const onBulkImport = vi.fn<(parts: PartEntry[]) => void>();
 		const { container } = renderPartsSection({ onBulkImport });
 
 		const bulkToggleButton = container
@@ -226,9 +351,9 @@ describe("PartsSection description length constraints", () => {
 		);
 
 		expect(onBulkImport).toHaveBeenCalledTimes(1);
-		const imported = onBulkImport.mock.calls[0]?.[0] as PartEntry[];
+		const imported = onBulkImport.mock.calls[0]?.[0];
 		expect(imported).toHaveLength(1);
-		expect(imported[0]?.description).toBe(
+		expect(imported?.[0]?.description).toBe(
 			`${"A".repeat(30)} ${"B".repeat(25)}`,
 		);
 		expect(mocks.toastWarning).toHaveBeenCalledWith(
@@ -238,15 +363,52 @@ describe("PartsSection description length constraints", () => {
 	});
 });
 
+describe("buildInitialParts description normalization", () => {
+	it("trims whitespace around row descriptions when building edit-mode parts", () => {
+		const rows: PendingRow[] = [
+			{
+				id: "row-1",
+				baseId: "B1",
+				trackingId: "T1",
+				customerName: "Ahmed Ali",
+				mobile: "01000000000",
+				parts: [],
+				status: "Orders",
+				rDate: "2026-12-07",
+				requester: "Workshop",
+				acceptedBy: "Agent",
+				sabNumber: "SAB-100",
+				model: "Megane",
+				cntrRdg: 12000,
+				repairSystem: "ضمان",
+				startWarranty: "2025-01-01",
+				endWarranty: "",
+				remainTime: "",
+				partNumber: "PN-100",
+				description: `   ${"D".repeat(49)}   `,
+				quantity: 2,
+				vin: "VF1TESTVIN0000001",
+				stage: "orders",
+			},
+		];
+
+		const parts = buildInitialParts(rows);
+		expect(parts).toHaveLength(1);
+		expect(parts[0]?.description).toBe("D".repeat(49));
+		expect(parts[0]?.description).toHaveLength(49);
+	});
+});
+
 describe("useOrderSubmit description length enforcement", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.ordersMainRows = [];
 	});
 
 	function setupSubmitHook(
 		validationMode: "easy" | "beast",
 		parts: PartEntry[],
-		onSubmit = vi.fn(),
+		onSubmit = vi.fn<(formData: FormData, parts: PartEntry[]) => void>(),
 	) {
 		return {
 			onSubmit,
@@ -275,7 +437,7 @@ describe("useOrderSubmit description length enforcement", () => {
 		const checkHistoricalDuplicate = vi.fn(async () => ({
 			isDuplicate: false,
 		}));
-		const onSubmit = vi.fn();
+		const onSubmit = vi.fn<(formData: FormData, parts: PartEntry[]) => void>();
 		const { result } = renderHook(() =>
 			useOrderSubmit({
 				formData: baseFormData,
@@ -344,7 +506,87 @@ describe("useOrderSubmit description length enforcement", () => {
 
 		expect(mocks.toastError).not.toHaveBeenCalled();
 		expect(onSubmit).toHaveBeenCalledTimes(1);
-		const submittedParts = onSubmit.mock.calls[0]?.[1] as PartEntry[];
-		expect(submittedParts[0]?.description).toBe(exactLimit);
+		const submittedParts = onSubmit.mock.calls[0]?.[1];
+		expect(submittedParts?.[0]?.description).toBe(exactLimit);
+	});
+
+	it("does not deadlock Beast Mode submission when checkDescriptionConflict ignores a legacy >50-char row", async () => {
+		mocks.ordersMainRows = [
+			{
+				id: "legacy-row-1",
+				baseId: "B-LEGACY",
+				trackingId: "T-LEGACY",
+				customerName: "Legacy Customer",
+				mobile: "01000000001",
+				parts: [],
+				status: "Pending",
+				rDate: "2024-01-01",
+				requester: "Workshop",
+				acceptedBy: "Agent",
+				sabNumber: "SAB-001",
+				model: "Megane",
+				cntrRdg: 10000,
+				repairSystem: "ضمان",
+				startWarranty: "2024-01-01",
+				endWarranty: "",
+				remainTime: "",
+				partNumber: "PN-LEGACY",
+				description: "L".repeat(PART_DESCRIPTION_MAX_LENGTH + 12),
+				quantity: 1,
+				vin: "VF1OTHERVIN000001",
+				stage: "main",
+			},
+		];
+
+		const onSubmit = vi.fn<(formData: FormData, parts: PartEntry[]) => void>();
+		const parts: PartEntry[] = [
+			{
+				id: "p1",
+				partNumber: "PN-LEGACY",
+				description: "Short Valid Replacement",
+				quantity: 1,
+			},
+		];
+		const checkHistoricalDuplicate = vi.fn(async () => ({
+			isDuplicate: false,
+		}));
+
+		const { result } = renderHook(() => {
+			const validation = useOrderValidation({
+				formData: baseFormData,
+				parts,
+				isEditMode: false,
+				selectedRows: [],
+				checkHistoricalDuplicate,
+			});
+			const submit = useOrderSubmit({
+				formData: baseFormData,
+				parts,
+				validationMode: "beast",
+				isEditMode: false,
+				selectedRows: [],
+				hasValidationErrors: validation.hasValidationErrors,
+				partValidationWarnings: validation.partValidationWarnings,
+				checkHistoricalDuplicate,
+				setValidationMode: validation.setValidationMode,
+				setBeastModeTimer: validation.setBeastModeTimer,
+				setBeastModeErrors: validation.setBeastModeErrors,
+				setIsCheckingDuplicates: validation.setIsCheckingDuplicates,
+				setDuplicateWarning: validation.setDuplicateWarning,
+				onSubmit,
+			});
+			return { validation, submit };
+		});
+
+		expect(result.current.validation.partValidationWarnings).toEqual({});
+		expect(result.current.validation.hasValidationErrors).toBe(false);
+
+		await result.current.submit.handleLocalSubmit();
+
+		expect(mocks.toastError).not.toHaveBeenCalled();
+		expect(onSubmit).toHaveBeenCalledTimes(1);
+		expect(onSubmit.mock.calls[0]?.[1]?.[0]?.description).toBe(
+			"Short Valid Replacement",
+		);
 	});
 });

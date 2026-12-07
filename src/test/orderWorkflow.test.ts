@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PART_DESCRIPTION_MAX_LENGTH } from "@/domain/order/constants";
 import {
 	appendTaggedUserNote,
 	BLANK_VIN_BUCKET,
+	checkDescriptionConflict,
 	checkVinPartDuplicate,
 	filterPrintableRows,
 	filterReservedRows,
@@ -157,6 +159,78 @@ describe("checkVinPartDuplicate", () => {
 	it("should be case insensitive for VIN and part number", () => {
 		const result = checkVinPartDuplicate("vin111", "part-a", mockRows);
 		expect(result.isDuplicate).toBe(true);
+	});
+});
+
+describe("checkDescriptionConflict", () => {
+	it("ignores legacy >50-char descriptions while still catching conflicts for <=50-char rows", () => {
+		const legacyOverlongDesc = "L".repeat(PART_DESCRIPTION_MAX_LENGTH + 5);
+		const validExistingDesc = "Existing Short Part Name";
+		const paddedValidDesc = `  ${"P".repeat(PART_DESCRIPTION_MAX_LENGTH - 1)}  `;
+
+		const legacyOnlyRows: PendingRow[] = [
+			createMockRow({
+				id: "legacy-1",
+				partNumber: "PN-100",
+				description: legacyOverlongDesc,
+			}),
+		];
+
+		expect(
+			checkDescriptionConflict("PN-100", "Short Replacement", legacyOnlyRows),
+		).toEqual({ hasConflict: false });
+
+		const validConflictRow = createMockRow({
+			id: "valid-1",
+			partNumber: "PN-100",
+			description: validExistingDesc,
+		});
+		const mixedRows: PendingRow[] = [...legacyOnlyRows, validConflictRow];
+
+		expect(
+			checkDescriptionConflict("PN-100", "Different Name", mixedRows),
+		).toEqual({
+			hasConflict: true,
+			existingDescription: validExistingDesc,
+			existingRow: validConflictRow,
+		});
+
+		const paddedRow = createMockRow({
+			id: "padded-1",
+			partNumber: "PN-200",
+			description: paddedValidDesc,
+		});
+
+		expect(
+			checkDescriptionConflict("PN-200", "Different Name", [paddedRow]),
+		).toEqual({
+			hasConflict: true,
+			existingDescription: paddedValidDesc,
+			existingRow: paddedRow,
+		});
+	});
+
+	it("returns no conflict for matching descriptions or the current row", () => {
+		const exactFifty = "E".repeat(PART_DESCRIPTION_MAX_LENGTH);
+		const rows: PendingRow[] = [
+			createMockRow({
+				id: "row-1",
+				partNumber: "PN-300",
+				description: exactFifty,
+			}),
+		];
+
+		expect(
+			checkDescriptionConflict(
+				"pn-300",
+				`  ${exactFifty.toLowerCase()}  `,
+				rows,
+			),
+		).toEqual({ hasConflict: false });
+
+		expect(
+			checkDescriptionConflict("PN-300", "Other Name", rows, "row-1"),
+		).toEqual({ hasConflict: false });
 	});
 });
 

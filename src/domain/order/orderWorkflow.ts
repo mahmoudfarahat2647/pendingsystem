@@ -1,5 +1,6 @@
 import {
 	DUPLICATE_CHECK_VIN_MIN_LENGTH,
+	PART_DESCRIPTION_MAX_LENGTH,
 	ValidationMode,
 	VIN_MIN_LENGTH,
 	VIN_STANDARD_LENGTH,
@@ -306,8 +307,11 @@ export function checkDescriptionConflict(
 	for (const row of existingRows) {
 		if (currentRowId && row.id === currentRowId) continue;
 
+		const rowDescriptionTrimmed = (row.description || "").trim();
+		if (rowDescriptionTrimmed.length > PART_DESCRIPTION_MAX_LENGTH) continue;
+
 		const rowPart = (row.partNumber || "").trim().toUpperCase();
-		const rowDescription = (row.description || "").trim().toLowerCase();
+		const rowDescription = rowDescriptionTrimmed.toLowerCase();
 		const currentDescTrimmed = currentDescription.trim().toLowerCase();
 
 		if (rowPart === normalizedPart && rowDescription !== currentDescTrimmed) {
