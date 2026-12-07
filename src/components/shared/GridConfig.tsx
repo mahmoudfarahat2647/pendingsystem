@@ -5,9 +5,11 @@ import type {
 	ICellRendererParams,
 	ValueFormatterParams,
 	ValueGetterParams,
+	ValueParserParams,
 } from "ag-grid-community";
 import { format } from "date-fns";
 import { useEffect, useRef, useState } from "react";
+import { PART_DESCRIPTION_MAX_LENGTH } from "@/domain/order/constants";
 import { getEffectiveNoteHistory } from "@/domain/order/orderWorkflow";
 import { useAppStore } from "@/store/useStore";
 import type { PartStatusDef, PendingRow } from "@/types";
@@ -157,6 +159,14 @@ export const getBaseColumns = (
 		field: "description",
 		filter: "agTextColumnFilter",
 		minWidth: 180,
+		cellEditor: "agTextCellEditor",
+		cellEditorParams: {
+			maxLength: PART_DESCRIPTION_MAX_LENGTH,
+		},
+		valueParser: (params: ValueParserParams<PendingRow>) =>
+			typeof params.newValue === "string"
+				? params.newValue.trim().slice(0, PART_DESCRIPTION_MAX_LENGTH)
+				: params.newValue,
 	},
 	{
 		headerName: "REPAIR SYSTEM",

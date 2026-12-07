@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { ALLOWED_COMPANIES } from "@/domain/order/constants";
+import {
+	ALLOWED_COMPANIES,
+	PART_DESCRIPTION_MAX_LENGTH,
+} from "@/domain/order/constants";
 import { useAppSettingsQuery } from "@/hooks/queries/useAppSettingsQuery";
 import type { MobileQuickOrderPayload } from "@/schemas/mobileOrder.schema";
 
@@ -70,6 +73,16 @@ export default function MobileOrderPage() {
 			toast.error("Please select a company.");
 			return;
 		}
+		if (
+			parts.some(
+				(p) => p.description.trim().length > PART_DESCRIPTION_MAX_LENGTH,
+			)
+		) {
+			toast.error(
+				`Part description must be ${PART_DESCRIPTION_MAX_LENGTH} characters or fewer.`,
+			);
+			return;
+		}
 
 		const resolvedModel =
 			fields.model === "__custom__" ? customModel.trim() : fields.model;
@@ -90,7 +103,7 @@ export default function MobileOrderPage() {
 			repairSystem: resolvedRepair,
 			parts: parts.map(({ partNumber, description }) => ({
 				partNumber,
-				description,
+				description: description.trim(),
 			})),
 		};
 
@@ -276,15 +289,24 @@ export default function MobileOrderPage() {
 								className="w-1/3 rounded-md border border-input bg-background px-3 py-2 text-sm"
 								placeholder="Part #"
 							/>
-							<input
-								type="text"
-								value={part.description}
-								onChange={(e) =>
-									updatePart(part.id, "description", e.target.value)
-								}
-								className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
-								placeholder="Description"
-							/>
+							<div className="flex-1 space-y-1">
+								<input
+									type="text"
+									maxLength={PART_DESCRIPTION_MAX_LENGTH}
+									value={part.description}
+									onChange={(e) =>
+										updatePart(part.id, "description", e.target.value)
+									}
+									className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+									placeholder="Description"
+								/>
+								{part.description.length >=
+									PART_DESCRIPTION_MAX_LENGTH - 10 && (
+									<p className="text-right text-[11px] text-muted-foreground font-mono">
+										{part.description.length}/{PART_DESCRIPTION_MAX_LENGTH}
+									</p>
+								)}
+							</div>
 							<button
 								type="button"
 								onClick={() => removePart(part.id)}

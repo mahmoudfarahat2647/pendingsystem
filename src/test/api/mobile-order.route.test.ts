@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PART_DESCRIPTION_MAX_LENGTH } from "@/domain/order/constants";
 
 // We test the handler logic by mocking the Supabase RPC calls (rate limiting
 // and the bulk insert) rather than the old per-row insert() chain — the
@@ -229,13 +230,30 @@ describe("POST /api/mobile-order — payload bounds", () => {
 		expect(res.status).toBe(400);
 	});
 
-	it("returns 400 when a part description exceeds 500 characters", async () => {
-		const req = makeRequest({
+	it("accepts a part description at PART_DESCRIPTION_MAX_LENGTH and returns 400 when exceeded", async () => {
+		const validReq = makeRequest({
 			company: "Zeekr",
-			parts: [{ partNumber: "A1", description: "D".repeat(501) }],
+			parts: [
+				{
+					partNumber: "A1",
+					description: "D".repeat(PART_DESCRIPTION_MAX_LENGTH),
+				},
+			],
 		});
-		const res = await POST(req as never);
-		expect(res.status).toBe(400);
+		const validRes = await POST(validReq as never);
+		expect(validRes.status).toBe(200);
+
+		const invalidReq = makeRequest({
+			company: "Zeekr",
+			parts: [
+				{
+					partNumber: "A1",
+					description: "D".repeat(PART_DESCRIPTION_MAX_LENGTH + 1),
+				},
+			],
+		});
+		const invalidRes = await POST(invalidReq as never);
+		expect(invalidRes.status).toBe(400);
 	});
 
 	it("returns 400 when the parts array exceeds 50 items", async () => {

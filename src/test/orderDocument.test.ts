@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	buildOrderDocumentHtml,
+	formatPrintableDescription,
+	PARTS_PER_ORDER_PAGE,
 	printOrderDocument,
 	resolvePartQuantity,
 } from "@/lib/printing/orderDocument";
@@ -64,6 +66,27 @@ function createMockRow(
 		...overrides,
 	};
 }
+
+describe("formatPrintableDescription", () => {
+	it("trims leading and trailing whitespace", () => {
+		expect(formatPrintableDescription("   SAFETY BELT DRIVER LEFT   ")).toBe(
+			"SAFETY BELT DRIVER LEFT",
+		);
+	});
+
+	it("collapses internal whitespace and newlines to single spaces", () => {
+		expect(
+			formatPrintableDescription("  فبرة   اعلى\n\tرفرف امامى   يمين  "),
+		).toBe("فبرة اعلى رفرف امامى يمين");
+	});
+
+	it("falls back to '-' when value is blank, null, or undefined", () => {
+		expect(formatPrintableDescription("")).toBe("-");
+		expect(formatPrintableDescription("   \t\n ")).toBe("-");
+		expect(formatPrintableDescription(null)).toBe("-");
+		expect(formatPrintableDescription(undefined)).toBe("-");
+	});
+});
 
 describe("resolvePartQuantity", () => {
 	it("returns row.quantity when it is a valid positive integer", () => {
@@ -156,22 +179,36 @@ describe("buildOrderDocumentHtml", () => {
 		expect(html).not.toMatch(/class="part-qty[^"]*">×/);
 	});
 
-	it("includes layout-safe 3-column grid, minimal borderless quantity styles, and RTL bidi isolation", () => {
+	it("includes layout-safe 2-column grid, wrapping guards, flow footer, minimal borderless quantity styles, and RTL bidi isolation", () => {
 		const html = buildOrderDocumentHtml([createMockRow("1")], fixedDate);
 
-		expect(html).toContain("grid-template-columns: repeat(3, minmax(0, 1fr));");
-		expect(html).toContain("unicode-bidi: isolate;");
+		expect(html).toContain("grid-template-columns: repeat(2, minmax(0, 1fr));");
+		expect(html).not.toContain('class="parts-col"');
+		expect(html).toContain("overflow-wrap: anywhere;");
+		expect(html).toContain("word-break: break-word;");
+		expect(html).toContain("-webkit-line-clamp: 2;");
+		expect(html).toContain("max-height: 36px;");
+		expect(html).toContain("align-items: flex-start;");
+		expect(html).toContain(".page:last-child");
 		expect(html).toContain("print-color-adjust: exact;");
 		expect(html).toContain("flex-shrink: 0;");
 		expect(html).toContain("min-width: 0;");
-		expect(html).not.toContain("padding-left: 8px;");
 
 		const qtyRule = html.match(/\.part-qty\s*\{[^}]*\}/)?.[0] ?? "";
 		const qtyMultiRule = html.match(/\.part-qty-multi\s*\{[^}]*\}/)?.[0] ?? "";
+		const descRule = html.match(/\.part-desc\s*\{[^}]*\}/)?.[0] ?? "";
+		const numRule = html.match(/\.part-num\s*\{[^}]*\}/)?.[0] ?? "";
+		const footerRule = html.match(/\.footer\s*\{[^}]*\}/)?.[0] ?? "";
+
 		expect(qtyRule).not.toBe("");
 		expect(qtyRule).not.toContain("border:");
+		expect(qtyRule).toContain("unicode-bidi: isolate;");
 		expect(qtyMultiRule).not.toBe("");
 		expect(qtyMultiRule).not.toContain("border-color:");
+		expect(descRule).toContain("unicode-bidi: isolate;");
+		expect(numRule).toContain("unicode-bidi: isolate;");
+		expect(footerRule).toContain("margin-top: auto;");
+		expect(footerRule).not.toContain("position: absolute;");
 	});
 
 	it("escapes HTML characters in customer and part fields", () => {
@@ -190,6 +227,39 @@ describe("buildOrderDocumentHtml", () => {
 		expect(html).toContain("PN&lt;1&gt;");
 	});
 
+	it("normalizes whitespace and preserves DOM order for long Arabic, English, and unbroken descriptions", () => {
+		const arabicLong = "  باكتة   باب امامى شمال سفلية أصلية  ";
+		const unbrokenLong = `${"X".repeat(25)}&${"Y".repeat(24)}`;
+		const rows = [
+			createMockRow("1", {
+				description: arabicLong,
+				partNumber: "808710001R",
+				quantity: 2,
+			}),
+			createMockRow("2", {
+				description: unbrokenLong,
+				partNumber: "PN-UNBROKEN-99",
+				quantity: 1,
+			}),
+		];
+
+		const html = buildOrderDocumentHtml(rows, fixedDate);
+
+		expect(html).toContain("باكتة باب امامى شمال سفلية أصلية");
+		expect(html).not.toContain("باكتة   باب");
+
+		const escapedUnbroken = `${"X".repeat(25)}&amp;${"Y".repeat(24)}`;
+		const item2QtyIdx = html.indexOf('<span class="part-qty">1</span>');
+		const item2DescIdx = html.indexOf(escapedUnbroken, item2QtyIdx);
+		const item2NumIdx = html.indexOf(
+			'<span class="part-num">PN-UNBROKEN-99</span>',
+			item2DescIdx,
+		);
+		expect(item2QtyIdx).toBeGreaterThan(-1);
+		expect(item2DescIdx).toBeGreaterThan(item2QtyIdx);
+		expect(item2NumIdx).toBeGreaterThan(item2DescIdx);
+	});
+
 	it("groups rows by VIN into separate pages and renders formatted date", () => {
 		const html = buildOrderDocumentHtml(
 			[
@@ -202,6 +272,41 @@ describe("buildOrderDocumentHtml", () => {
 		const pageCount = (html.match(/<div class="page">/g) || []).length;
 		expect(pageCount).toBe(2);
 		expect(html).toContain("December 7, 2026");
+	});
+
+	it("keeps 18 parts for a single VIN on 1 page without a page counter", () => {
+		const rows = Array.from({ length: PARTS_PER_ORDER_PAGE }, (_, index) =>
+			createMockRow(`row-${index + 1}`, {
+				vin: "VF1SINGLEPAGE0001",
+				partNumber: `PN-${index + 1}`,
+				description: `Part Description ${index + 1}`,
+			}),
+		);
+
+		const html = buildOrderDocumentHtml(rows, fixedDate);
+		const pageCount = (html.match(/<div class="page">/g) || []).length;
+		expect(pageCount).toBe(1);
+		expect(html).not.toContain("(1/1)");
+		expect(html).toContain("PN-18");
+	});
+
+	it("paginates more than 18 parts for the same VIN across continuation pages with page markers", () => {
+		const rows = Array.from({ length: PARTS_PER_ORDER_PAGE + 1 }, (_, index) =>
+			createMockRow(`row-${index + 1}`, {
+				vin: "VF1MULTIPAGE00001",
+				partNumber: `PN-${index + 1}`,
+				description: `Part Description ${index + 1}`,
+			}),
+		);
+
+		const html = buildOrderDocumentHtml(rows, fixedDate);
+		const pageCount = (html.match(/<div class="page">/g) || []).length;
+		expect(pageCount).toBe(2);
+		expect(html).toContain("December 7, 2026 (1/2)");
+		expect(html).toContain("December 7, 2026 (2/2)");
+		for (let i = 1; i <= PARTS_PER_ORDER_PAGE + 1; i++) {
+			expect(html).toContain(`PN-${i}`);
+		}
 	});
 
 	it("renders in-stock SVG indicator inside part-desc after the quantity badge", () => {

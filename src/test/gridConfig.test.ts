@@ -1,4 +1,7 @@
+import type { ValueParserParams } from "ag-grid-community";
 import { describe, expect, it, vi } from "vitest";
+import { PART_DESCRIPTION_MAX_LENGTH } from "@/domain/order/constants";
+import type { PendingRow } from "@/types";
 import { defaultGridOptions } from "../components/grid/config/defaultOptions";
 import {
 	getBaseColumns,
@@ -85,6 +88,30 @@ describe("Grid Column Configuration Selection Fix", () => {
 			expect(icmDateCol?.width).toBe(110);
 			expect(typeof icmDateCol?.valueFormatter).toBe("function");
 		});
+
+		it("should enforce PART_DESCRIPTION_MAX_LENGTH on description inline editor and parser", () => {
+			const columns = getBaseColumns();
+			const descCol = columns.find((c) => c.field === "description");
+
+			expect(descCol?.cellEditor).toBe("agTextCellEditor");
+			expect(descCol?.cellEditorParams).toEqual({
+				maxLength: PART_DESCRIPTION_MAX_LENGTH,
+			});
+			expect(typeof descCol?.valueParser).toBe("function");
+
+			const parser = descCol?.valueParser as (
+				params: ValueParserParams<PendingRow>,
+			) => unknown;
+			const paddedOverlong = `  ${"D".repeat(PART_DESCRIPTION_MAX_LENGTH + 15)}  `;
+			expect(
+				parser({ newValue: paddedOverlong } as ValueParserParams<PendingRow>),
+			).toBe("D".repeat(PART_DESCRIPTION_MAX_LENGTH));
+			expect(
+				parser({
+					newValue: "  Oil Filter  ",
+				} as ValueParserParams<PendingRow>),
+			).toBe("Oil Filter");
+		});
 	});
 
 	describe("Other column getters", () => {
@@ -140,10 +167,16 @@ describe("Grid Column Configuration Selection Fix", () => {
 			const vinCol = columns.find((c) => c.field === "vin");
 			const mobileCol = columns.find((c) => c.field === "mobile");
 			const customerCol = columns.find((c) => c.field === "customerName");
+			const descCol = columns.find((c) => c.field === "description");
 
 			expect(vinCol?.minWidth).toBeGreaterThanOrEqual(180);
 			expect(mobileCol?.minWidth).toBeGreaterThanOrEqual(130);
 			expect(customerCol?.minWidth).toBeGreaterThanOrEqual(180);
+			expect(descCol?.cellEditor).toBe("agTextCellEditor");
+			expect(descCol?.cellEditorParams).toEqual({
+				maxLength: PART_DESCRIPTION_MAX_LENGTH,
+			});
+			expect(typeof descCol?.valueParser).toBe("function");
 
 			// 6. Native checkbox placeholder must be ABSENT
 			expect(

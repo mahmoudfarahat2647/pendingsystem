@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { PART_DESCRIPTION_MAX_LENGTH } from "@/domain/order/constants";
 import { useUpdateAppSettingsMutation } from "@/hooks/mutations/useUpdateAppSettingsMutation";
 import { useAppSettingsQuery } from "@/hooks/queries/useAppSettingsQuery";
 import { cn, generateId } from "@/lib/utils";
@@ -87,7 +88,8 @@ export const PartsSection = ({
 				return {
 					id: generateId(),
 					partNumber: (rowParts[0]?.trim() || "").toUpperCase(),
-					description: rowParts.slice(1).join(" ").trim() || "",
+					description:
+						rowParts.slice(1).join(" ").replace(/\s+/g, " ").trim() || "",
 					quantity: 1,
 				};
 			})
@@ -100,7 +102,16 @@ export const PartsSection = ({
 			onBulkImport(newParts);
 			setBulkText("");
 			setIsBulkMode(false);
-			toast.success(`${newParts.length} parts imported`);
+			const overLimitCount = newParts.filter(
+				(p) => p.description.length > PART_DESCRIPTION_MAX_LENGTH,
+			).length;
+			if (overLimitCount > 0) {
+				toast.warning(
+					`${newParts.length} parts imported. ${overLimitCount} description(s) exceed ${PART_DESCRIPTION_MAX_LENGTH} characters — please shorten before saving.`,
+				);
+			} else {
+				toast.success(`${newParts.length} parts imported`);
+			}
 		}
 	};
 
@@ -202,143 +213,193 @@ export const PartsSection = ({
 								className="space-y-2"
 							>
 								<AnimatePresence initial={false}>
-									{parts.map((part, index) => (
-										<motion.div
-											key={part.id}
-											initial={{ opacity: 0, y: 5 }}
-											animate={{ opacity: 1, y: 0 }}
-											exit={{ opacity: 0, scale: 0.98 }}
-										>
-											<div
-												className={cn(
-													"flex flex-col gap-1 p-1.5 rounded-xl border transition-all hover:bg-black/[0.03] dark:hover:bg-white/[0.04]",
-													partValidationWarnings[part.id]
-														? "bg-red-500/5 border-red-500/20"
-														: "bg-black/[0.03] dark:bg-white/[0.02] border-black/10 dark:border-white/5",
-													"group/row",
-												)}
+									{parts.map((part, index) => {
+										const trimmedDescLen = part.description.trim().length;
+										const isDescriptionOverLimit =
+											trimmedDescLen > PART_DESCRIPTION_MAX_LENGTH;
+										const showDescriptionCounter =
+											part.description.length >=
+												PART_DESCRIPTION_MAX_LENGTH - 10 ||
+											isDescriptionOverLimit;
+										return (
+											<motion.div
+												key={part.id}
+												initial={{ opacity: 0, y: 5 }}
+												animate={{ opacity: 1, y: 0 }}
+												exit={{ opacity: 0, scale: 0.98 }}
 											>
-												<div className="flex items-center gap-2">
-													<div className="w-14">
-														<Input
-															type="number"
-															min={1}
-															value={part.quantity ?? 1}
-															onChange={(e) => {
-																const n = Math.floor(Number(e.target.value));
-																onQuantityChange(
-																	part.id,
-																	Number.isFinite(n) && n >= 1 ? n : 1,
-																);
-															}}
-															className={cn(
-																"bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/5 h-8 text-[10px] rounded-lg px-2 focus:ring-1 text-center",
-																focusColor,
-															)}
-														/>
-													</div>
-													<div className="w-1/3">
-														<Input
-															placeholder="REF#"
-															value={part.partNumber}
-															onChange={(e) => {
-																const val = e.target.value.toUpperCase();
-																onPartChange(part.id, "partNumber", val);
-															}}
-															onBlur={() =>
-																onCheckDuplicate(
-																	part.id,
-																	formData.vin,
-																	part.partNumber,
-																)
-															}
-															className={cn(
-																"bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/5 h-8 text-[10px] font-mono rounded-lg px-2 focus:ring-1",
-																focusColor,
-																validationMode === "beast" &&
-																	!part.partNumber.trim() &&
-																	"border-red-500/50 ring-1 ring-red-500/30",
-															)}
-														/>
-													</div>
-													<div className="flex-1">
-														<Input
-															ref={(el) => {
-																descriptionRefs.current[index] = el;
-															}}
-															placeholder="Description"
-															value={part.description}
-															onChange={(e) =>
-																onPartChange(
-																	part.id,
-																	"description",
-																	e.target.value,
-																)
-															}
-															onKeyDown={(e) => {
-																if (e.key === "Enter") {
-																	e.preventDefault();
-																	onAddPart();
-																	setTimeout(() => {
-																		descriptionRefs.current[index + 1]?.focus();
-																	}, 0);
-																}
-															}}
-															className={cn(
-																"bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/5 h-8 text-[10px] rounded-lg px-2 focus:ring-1",
-																focusColor,
-																validationMode === "beast" &&
-																	!part.description.trim() &&
-																	"border-red-500/50 ring-1 ring-red-500/30",
-															)}
-														/>
-													</div>
-													<Button
-														type="button"
-														variant="ghost"
-														size="icon"
-														className="h-7 w-7 text-slate-500 dark:text-slate-600 hover:text-red-600 dark:hover:text-red-400 opacity-0 group-hover/row:opacity-100 transition-opacity"
-														onClick={() => onRemovePart(part.id)}
-													>
-														<X className="h-3.5 w-3.5" />
-													</Button>
-												</div>
-
-												{partValidationWarnings[part.id] && (
-													<div className="px-2 pb-1 flex items-center justify-between">
-														<div className="flex items-center gap-1.5 text-red-600 dark:text-red-400">
-															<AlertCircle className="h-3 w-3" />
-															<span className="text-[9px] font-bold uppercase tracking-tight">
-																{partValidationWarnings[part.id].type ===
-																"duplicate"
-																	? `${partValidationWarnings[part.id].value} in ${partValidationWarnings[part.id].location}`
-																	: `Existing Name: "${partValidationWarnings[part.id].value}"`}
-															</span>
+												<div
+													className={cn(
+														"flex flex-col gap-1 p-1.5 rounded-xl border transition-all hover:bg-black/[0.03] dark:hover:bg-white/[0.04]",
+														partValidationWarnings[part.id] ||
+															isDescriptionOverLimit
+															? "bg-red-500/5 border-red-500/20"
+															: "bg-black/[0.03] dark:bg-white/[0.02] border-black/10 dark:border-white/5",
+														"group/row",
+													)}
+												>
+													<div className="flex items-center gap-2">
+														<div className="w-14">
+															<Input
+																type="number"
+																min={1}
+																value={part.quantity ?? 1}
+																onChange={(e) => {
+																	const n = Math.floor(Number(e.target.value));
+																	onQuantityChange(
+																		part.id,
+																		Number.isFinite(n) && n >= 1 ? n : 1,
+																	);
+																}}
+																className={cn(
+																	"bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/5 h-8 text-[10px] rounded-lg px-2 focus:ring-1 text-center",
+																	focusColor,
+																)}
+															/>
 														</div>
-														{partValidationWarnings[part.id].type ===
-															"mismatch" && (
-															<Button
-																type="button"
-																variant="ghost"
-																size="icon"
-																className="h-5 w-5 rounded-md hover:bg-red-500/20 text-red-500"
-																onClick={() =>
+														<div className="w-1/3">
+															<Input
+																placeholder="REF#"
+																value={part.partNumber}
+																onChange={(e) => {
+																	const val = e.target.value.toUpperCase();
+																	onPartChange(part.id, "partNumber", val);
+																}}
+																onBlur={() =>
+																	onCheckDuplicate(
+																		part.id,
+																		formData.vin,
+																		part.partNumber,
+																	)
+																}
+																className={cn(
+																	"bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/5 h-8 text-[10px] font-mono rounded-lg px-2 focus:ring-1",
+																	focusColor,
+																	validationMode === "beast" &&
+																		!part.partNumber.trim() &&
+																		"border-red-500/50 ring-1 ring-red-500/30",
+																)}
+															/>
+														</div>
+														<div className="flex-1">
+															<Input
+																ref={(el) => {
+																	descriptionRefs.current[index] = el;
+																}}
+																placeholder="Description"
+																maxLength={PART_DESCRIPTION_MAX_LENGTH}
+																aria-invalid={
+																	isDescriptionOverLimit || undefined
+																}
+																value={part.description}
+																onChange={(e) =>
 																	onPartChange(
 																		part.id,
 																		"description",
-																		partValidationWarnings[part.id].value,
+																		e.target.value,
 																	)
 																}
-																title="Apply existing name"
-															>
-																<CheckCircle2 className="h-3 w-3" />
-															</Button>
-														)}
+																onKeyDown={(e) => {
+																	if (e.key === "Enter") {
+																		e.preventDefault();
+																		onAddPart();
+																		setTimeout(() => {
+																			descriptionRefs.current[
+																				index + 1
+																			]?.focus();
+																		}, 0);
+																	}
+																}}
+																className={cn(
+																	"bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/5 h-8 text-[10px] rounded-lg px-2 focus:ring-1",
+																	focusColor,
+																	(isDescriptionOverLimit ||
+																		(validationMode === "beast" &&
+																			!part.description.trim())) &&
+																		"border-red-500/50 ring-1 ring-red-500/30",
+																)}
+															/>
+														</div>
+														<Button
+															type="button"
+															variant="ghost"
+															size="icon"
+															className="h-7 w-7 text-slate-500 dark:text-slate-600 hover:text-red-600 dark:hover:text-red-400 opacity-0 group-hover/row:opacity-100 transition-opacity"
+															onClick={() => onRemovePart(part.id)}
+														>
+															<X className="h-3.5 w-3.5" />
+														</Button>
 													</div>
-												)}
-											</div>
-										</motion.div>
-									))}
+
+													{isDescriptionOverLimit ? (
+														<div className="px-2 pb-1 flex items-center justify-between text-red-600 dark:text-red-400">
+															<div className="flex items-center gap-1.5">
+																<AlertCircle className="h-3 w-3" />
+																<span className="text-[9px] font-bold uppercase tracking-tight">
+																	Description must be{" "}
+																	{PART_DESCRIPTION_MAX_LENGTH} characters or
+																	fewer
+																</span>
+															</div>
+															<span className="text-[9px] font-mono font-bold">
+																{trimmedDescLen}/{PART_DESCRIPTION_MAX_LENGTH}
+															</span>
+														</div>
+													) : (
+														showDescriptionCounter && (
+															<div className="px-2 flex justify-end">
+																<span
+																	className={cn(
+																		"text-[9px] font-mono",
+																		part.description.length >=
+																			PART_DESCRIPTION_MAX_LENGTH
+																			? "text-amber-600 dark:text-amber-400 font-bold"
+																			: "text-slate-500 dark:text-slate-400",
+																	)}
+																>
+																	{part.description.length}/
+																	{PART_DESCRIPTION_MAX_LENGTH}
+																</span>
+															</div>
+														)
+													)}
+
+													{partValidationWarnings[part.id] && (
+														<div className="px-2 pb-1 flex items-center justify-between">
+															<div className="flex items-center gap-1.5 text-red-600 dark:text-red-400">
+																<AlertCircle className="h-3 w-3" />
+																<span className="text-[9px] font-bold uppercase tracking-tight">
+																	{partValidationWarnings[part.id].type ===
+																	"duplicate"
+																		? `${partValidationWarnings[part.id].value} in ${partValidationWarnings[part.id].location}`
+																		: `Existing Name: "${partValidationWarnings[part.id].value}"`}
+																</span>
+															</div>
+															{partValidationWarnings[part.id].type ===
+																"mismatch" && (
+																<Button
+																	type="button"
+																	variant="ghost"
+																	size="icon"
+																	className="h-5 w-5 rounded-md hover:bg-red-500/20 text-red-500"
+																	onClick={() =>
+																		onPartChange(
+																			part.id,
+																			"description",
+																			partValidationWarnings[part.id].value,
+																		)
+																	}
+																	title="Apply existing name"
+																>
+																	<CheckCircle2 className="h-3 w-3" />
+																</Button>
+															)}
+														</div>
+													)}
+												</div>
+											</motion.div>
+										);
+									})}
 								</AnimatePresence>
 
 								{parts.length === 0 && (
