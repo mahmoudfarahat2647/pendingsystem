@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import type { PartEntry, PendingRow } from "@/types";
 
 const escapeHtml = (value: unknown): string => {
@@ -26,7 +27,7 @@ const escapeHtml = (value: unknown): string => {
  * - **Signature Sections**: Dedicated approval areas for workshop manager and parts supervisor
  *
  * ## Document Structure
- * - Header: EiM branding + current date (with page indicator when a VIN spans multiple pages)
+ * - Header: EiM branding + order request date (falling back to current date if unavailable, with page indicator when a VIN spans multiple pages)
  * - Title: "نموذج طلب قطع غيار غير متوفرة"
  * - Customer/Vehicle Information Section
  * - Parts Grid (2 columns)
@@ -91,6 +92,147 @@ export const resolvePartQuantity = (row: PrintablePartQuantitySource): number =>
 	parsePositiveInt(row.parts?.[0]?.quantity) ??
 	1;
 
+const normalizeDigits = (value: string): string =>
+	value
+		.replace(/[\u0660-\u0669]/g, (ch) =>
+			String.fromCharCode(ch.charCodeAt(0) - 0x0660 + 48),
+		)
+		.replace(/[\u06F0-\u06F9]/g, (ch) =>
+			String.fromCharCode(ch.charCodeAt(0) - 0x06f0 + 48),
+		);
+
+const buildValidatedLocalDate = (
+	year: number,
+	month: number,
+	day: number,
+): Date | null => {
+	if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+	const local = new Date(year, month - 1, day, 12, 0, 0, 0);
+	if (
+		local.getFullYear() !== year ||
+		local.getMonth() !== month - 1 ||
+		local.getDate() !== day
+	) {
+		return null;
+	}
+	return local;
+};
+
+/**
+ * Parses an order request date (`rDate`) into a local-noon `Date` to avoid
+ * UTC-midnight off-by-one shifts and DST edge cases.
+ *
+ * Supported formats:
+ * - Date-only ISO (`YYYY-MM-DD`)
+ * - ISO timestamps (`YYYY-MM-DD[T ]HH:mm...` with optional seconds, fractional seconds, and `Z` / `±HH:MM` / `±HHMM` offset)
+ * - Regional day-first (`DD/MM/YYYY` or `D/M/YYYY`, as produced by mobile intake)
+ */
+export const parseOrderRequestDate = (
+	value: string | null | undefined,
+): Date | null => {
+	if (typeof value !== "string") return null;
+	const normalized = normalizeDigits(value).trim();
+	if (!normalized) return null;
+
+	const isoDateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalized);
+	if (isoDateOnlyMatch) {
+		return buildValidatedLocalDate(
+			Number(isoDateOnlyMatch[1]),
+			Number(isoDateOnlyMatch[2]),
+			Number(isoDateOnlyMatch[3]),
+		);
+	}
+
+	const isoTimestampMatch =
+		/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:?\d{2})?$/.exec(
+			normalized,
+		);
+	if (isoTimestampMatch) {
+		const year = Number(isoTimestampMatch[1]);
+		const month = Number(isoTimestampMatch[2]);
+		const day = Number(isoTimestampMatch[3]);
+		const calendarDate = buildValidatedLocalDate(year, month, day);
+		if (!calendarDate) return null;
+
+		const hour = Number(isoTimestampMatch[4]);
+		const minute = Number(isoTimestampMatch[5]);
+		const second = isoTimestampMatch[6] ? Number(isoTimestampMatch[6]) : 0;
+		if (hour > 23 || minute > 59 || second > 59) return null;
+
+		const tz = isoTimestampMatch[8];
+		if (tz) {
+			if (tz !== "Z") {
+				const tzHour = Number(tz.slice(1, 3));
+				const tzMinute = Number(tz.slice(-2));
+				if (tzHour > 23 || tzMinute > 59) return null;
+			}
+			const normalizedTz =
+				tz.length === 5 ? `${tz.slice(0, 3)}:${tz.slice(3)}` : tz;
+			const secPart = isoTimestampMatch[6] ?? "00";
+			const msPart = isoTimestampMatch[7]
+				? `.${isoTimestampMatch[7].slice(0, 3).padEnd(3, "0")}`
+				: "";
+			const isoString = `${isoTimestampMatch[1]}-${isoTimestampMatch[2]}-${isoTimestampMatch[3]}T${isoTimestampMatch[4]}:${isoTimestampMatch[5]}:${secPart}${msPart}${normalizedTz}`;
+			const instant = new Date(isoString);
+			if (Number.isNaN(instant.getTime())) return null;
+			return new Date(
+				instant.getFullYear(),
+				instant.getMonth(),
+				instant.getDate(),
+				12,
+				0,
+				0,
+				0,
+			);
+		}
+
+		return calendarDate;
+	}
+
+	const slashMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(normalized);
+	if (slashMatch) {
+		const day = Number(slashMatch[1]);
+		const month = Number(slashMatch[2]);
+		const year = Number(slashMatch[3]);
+		return buildValidatedLocalDate(year, month, day);
+	}
+
+	return null;
+};
+
+/**
+ * Resolves the header print date for a VIN group from the first valid `rDate`
+ * in `rows`, falling back to `fallbackDate` when none is present or parseable.
+ */
+export const resolveOrderPrintDate = (
+	rows: ReadonlyArray<Pick<PendingRow, "rDate">>,
+	fallbackDate: Date = new Date(),
+): Date => {
+	let firstInvalidRaw: string | null = null;
+	for (const row of rows) {
+		const raw = typeof row.rDate === "string" ? row.rDate.trim() : "";
+		if (!raw) continue;
+		const parsed = parseOrderRequestDate(raw);
+		if (parsed) return parsed;
+		firstInvalidRaw ??= raw;
+	}
+	if (firstInvalidRaw !== null) {
+		logger.warn(
+			"[OrderDocumentPrinter] Unparseable rDate; falling back to current date",
+			{ rDate: firstInvalidRaw },
+		);
+	}
+	return Number.isNaN(fallbackDate.getTime()) ? new Date() : fallbackDate;
+};
+
+const formatOrderPrintDate = (date: Date): string =>
+	date.toLocaleDateString("en-US", {
+		weekday: "long",
+		year: "numeric",
+		month: "long",
+		day: "numeric",
+	});
+
 /**
  * Builds the standalone A4 HTML document for printing spare parts orders grouped by VIN.
  */
@@ -104,13 +246,6 @@ export const buildOrderDocumentHtml = (
 		const key = row.vin || "Unknown";
 		if (!grouped[key]) grouped[key] = [];
 		grouped[key].push(row);
-	});
-
-	const formattedDate = now.toLocaleDateString("en-US", {
-		weekday: "long",
-		year: "numeric",
-		month: "long",
-		day: "numeric",
 	});
 
 	// Build complete HTML document
@@ -385,6 +520,9 @@ export const buildOrderDocumentHtml = (
 		const totalPages = Math.max(
 			1,
 			Math.ceil(rows.length / PARTS_PER_ORDER_PAGE),
+		);
+		const formattedDate = formatOrderPrintDate(
+			resolveOrderPrintDate(rows, now),
 		);
 
 		const customerName = escapeHtml(info.customerName || "-");

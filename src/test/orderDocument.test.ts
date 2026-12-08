@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { logger } from "@/lib/logger";
 import {
 	buildOrderDocumentHtml,
 	formatPrintableDescription,
 	PARTS_PER_ORDER_PAGE,
 	PRINT_DESCRIPTION_MAX_LENGTH,
+	parseOrderRequestDate,
 	printOrderDocument,
 	ROWS_PER_ORDER_COLUMN,
+	resolveOrderPrintDate,
 	resolvePartQuantity,
 } from "@/lib/printing/orderDocument";
 import type { PendingRow } from "@/types";
@@ -155,6 +158,177 @@ describe("resolvePartQuantity", () => {
 				parts: [{ quantity: 0 }],
 			}),
 		).toBe(1);
+	});
+});
+
+describe("parseOrderRequestDate", () => {
+	it("parses YYYY-MM-DD at local noon without UTC off-by-one shift", () => {
+		const parsed = parseOrderRequestDate("2026-12-01");
+		expect(parsed).not.toBeNull();
+		expect(parsed?.getFullYear()).toBe(2026);
+		expect(parsed?.getMonth()).toBe(11);
+		expect(parsed?.getDate()).toBe(1);
+		expect(parsed?.getHours()).toBe(12);
+	});
+
+	it("converts ISO timestamps with explicit Z or numeric offsets to local calendar date", () => {
+		for (const iso of [
+			"2026-11-30T22:00:00.000Z",
+			"2026-12-01T00:00:00+02:00",
+			"2026-12-01T00:00:00+0200",
+			"2026-12-01 00:00:00.123456+0200",
+		]) {
+			const normalizedForJs = iso
+				.replace(" ", "T")
+				.replace(/([+-]\d{2})(\d{2})$/, "$1:$2");
+			const expected = new Date(normalizedForJs);
+			const parsed = parseOrderRequestDate(iso);
+			expect(parsed).not.toBeNull();
+			expect(parsed?.getFullYear()).toBe(expected.getFullYear());
+			expect(parsed?.getMonth()).toBe(expected.getMonth());
+			expect(parsed?.getDate()).toBe(expected.getDate());
+			expect(parsed?.getHours()).toBe(12);
+		}
+	});
+
+	it("treats local-naive ISO datetimes without offset as local calendar dates", () => {
+		for (const value of ["2026-12-01T14:30:00", "2026-12-01 09:15"]) {
+			const parsed = parseOrderRequestDate(value);
+			expect(parsed).not.toBeNull();
+			expect(parsed?.getFullYear()).toBe(2026);
+			expect(parsed?.getMonth()).toBe(11);
+			expect(parsed?.getDate()).toBe(1);
+			expect(parsed?.getHours()).toBe(12);
+		}
+	});
+
+	it("parses mobile-intake DD/MM/YYYY and D/M/YYYY strictly as day-first", () => {
+		const padded = parseOrderRequestDate("01/12/2026");
+		expect(padded?.getFullYear()).toBe(2026);
+		expect(padded?.getMonth()).toBe(11);
+		expect(padded?.getDate()).toBe(1);
+
+		const unpadded = parseOrderRequestDate("1/12/2026");
+		expect(unpadded?.getFullYear()).toBe(2026);
+		expect(unpadded?.getMonth()).toBe(11);
+		expect(unpadded?.getDate()).toBe(1);
+	});
+
+	it("normalizes Arabic-Indic and Eastern Arabic-Indic digits", () => {
+		const arabicSlash = parseOrderRequestDate("٠١/١٢/٢٠٢٦");
+		expect(arabicSlash?.getFullYear()).toBe(2026);
+		expect(arabicSlash?.getMonth()).toBe(11);
+		expect(arabicSlash?.getDate()).toBe(1);
+
+		const arabicIso = parseOrderRequestDate("٢٠٢٦-١٢-٠١");
+		expect(arabicIso?.getFullYear()).toBe(2026);
+		expect(arabicIso?.getMonth()).toBe(11);
+		expect(arabicIso?.getDate()).toBe(1);
+
+		const easternSlash = parseOrderRequestDate("۰۱/۱۲/۲۰۲۶");
+		expect(easternSlash?.getFullYear()).toBe(2026);
+		expect(easternSlash?.getMonth()).toBe(11);
+		expect(easternSlash?.getDate()).toBe(1);
+	});
+
+	it("validates leap years and rejects impossible calendar dates", () => {
+		const leap = parseOrderRequestDate("2028-02-29");
+		expect(leap?.getFullYear()).toBe(2028);
+		expect(leap?.getMonth()).toBe(1);
+		expect(leap?.getDate()).toBe(29);
+
+		expect(parseOrderRequestDate("2027-02-29")).toBeNull();
+		expect(parseOrderRequestDate("2026-02-30")).toBeNull();
+		expect(parseOrderRequestDate("2026-02-30T10:00:00Z")).toBeNull();
+		expect(parseOrderRequestDate("2026-12-01T25:00:00Z")).toBeNull();
+		expect(parseOrderRequestDate("2026-12-01T10:00:00+25:00")).toBeNull();
+	});
+
+	it("rejects ambiguous US-style slash dates, loose textual dates, and blanks", () => {
+		expect(parseOrderRequestDate("12/25/2026")).toBeNull();
+		expect(parseOrderRequestDate("31/02/2026")).toBeNull();
+		expect(parseOrderRequestDate("")).toBeNull();
+		expect(parseOrderRequestDate("   ")).toBeNull();
+		expect(parseOrderRequestDate(null)).toBeNull();
+		expect(parseOrderRequestDate(undefined)).toBeNull();
+		expect(parseOrderRequestDate("Test 1")).toBeNull();
+		expect(parseOrderRequestDate("Dec 1")).toBeNull();
+		expect(parseOrderRequestDate("12345")).toBeNull();
+		expect(parseOrderRequestDate("not-a-date")).toBeNull();
+	});
+});
+
+describe("resolveOrderPrintDate", () => {
+	const fallbackDate = new Date(2026, 11, 8, 12, 0, 0);
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("returns parsed rDate from the first row when valid", () => {
+		const resolved = resolveOrderPrintDate(
+			[{ rDate: "2026-12-01" }],
+			fallbackDate,
+		);
+		expect(resolved.getFullYear()).toBe(2026);
+		expect(resolved.getMonth()).toBe(11);
+		expect(resolved.getDate()).toBe(1);
+	});
+
+	it("scans subsequent rows when earlier rows have blank rDate", () => {
+		const resolved = resolveOrderPrintDate(
+			[{ rDate: "" }, { rDate: "   " }, { rDate: "2026-12-01" }],
+			fallbackDate,
+		);
+		expect(resolved.getFullYear()).toBe(2026);
+		expect(resolved.getMonth()).toBe(11);
+		expect(resolved.getDate()).toBe(1);
+	});
+
+	it("picks the first valid rDate deterministically when same-VIN rows differ", () => {
+		const resolved = resolveOrderPrintDate(
+			[{ rDate: "2026-12-01" }, { rDate: "2026-12-08" }],
+			fallbackDate,
+		);
+		expect(resolved.getFullYear()).toBe(2026);
+		expect(resolved.getMonth()).toBe(11);
+		expect(resolved.getDate()).toBe(1);
+	});
+
+	it("silently falls back to fallbackDate when all rows have empty rDate", () => {
+		const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+
+		const resolved = resolveOrderPrintDate(
+			[{ rDate: "" }, { rDate: "  " }],
+			fallbackDate,
+		);
+
+		expect(resolved).toBe(fallbackDate);
+		expect(warnSpy).not.toHaveBeenCalled();
+	});
+
+	it("logs a warning once and falls back when non-empty rDate is unparseable", () => {
+		const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+
+		const resolved = resolveOrderPrintDate(
+			[{ rDate: "not-a-date" }, { rDate: "also-bad" }],
+			fallbackDate,
+		);
+
+		expect(resolved).toBe(fallbackDate);
+		expect(warnSpy).toHaveBeenCalledTimes(1);
+		expect(warnSpy).toHaveBeenCalledWith(
+			"[OrderDocumentPrinter] Unparseable rDate; falling back to current date",
+			{ rDate: "not-a-date" },
+		);
+	});
+
+	it("falls back to a valid current Date when fallbackDate itself is invalid", () => {
+		const resolved = resolveOrderPrintDate(
+			[{ rDate: "" }],
+			new Date("invalid"),
+		);
+		expect(Number.isNaN(resolved.getTime())).toBe(false);
 	});
 });
 
@@ -500,6 +674,108 @@ describe("buildOrderDocumentHtml", () => {
 		expect(svgIdx).toBeGreaterThan(descStart);
 		expect(descTextIdx).toBeGreaterThan(svgIdx);
 	});
+
+	it("renders order request date instead of current date when rDate is YYYY-MM-DD (issue #379)", () => {
+		const row = createMockRow("1", { rDate: "2026-12-01" });
+		const currentDate = new Date(2026, 11, 8, 12, 0, 0);
+
+		const html = buildOrderDocumentHtml([row], currentDate);
+
+		expect(html).toContain('<div class="date">Tuesday, December 1, 2026</div>');
+		expect(html).not.toContain("December 8, 2026");
+	});
+
+	it("renders mobile-intake DD/MM/YYYY and Arabic-Indic rDate values correctly", () => {
+		const mobileRow = createMockRow("1", {
+			vin: "VIN-MOBILE",
+			rDate: "01/12/2026",
+		});
+		const arabicRow = createMockRow("2", {
+			vin: "VIN-ARABIC",
+			rDate: "٠١/١٢/٢٠٢٦",
+		});
+		const currentDate = new Date(2026, 11, 8, 12, 0, 0);
+
+		const html = buildOrderDocumentHtml([mobileRow, arabicRow], currentDate);
+		const pages = html.split('<div class="page">').slice(1);
+		expect(pages).toHaveLength(2);
+		expect(pages[0]).toContain(
+			'<div class="date">Tuesday, December 1, 2026</div>',
+		);
+		expect(pages[1]).toContain(
+			'<div class="date">Tuesday, December 1, 2026</div>',
+		);
+	});
+
+	it("renders each VIN's own rDate independently and falls back to now when blank", () => {
+		const html = buildOrderDocumentHtml(
+			[
+				createMockRow("1", { vin: "VIN-AAA", rDate: "2026-11-20" }),
+				createMockRow("2", { vin: "VIN-BBB", rDate: "2026-12-01" }),
+				createMockRow("3", { vin: "VIN-CCC", rDate: "" }),
+			],
+			fixedDate,
+		);
+
+		const pages = html.split('<div class="page">').slice(1);
+		expect(pages).toHaveLength(3);
+		expect(pages[0]).toContain(
+			'<div class="date">Friday, November 20, 2026</div>',
+		);
+		expect(pages[1]).toContain(
+			'<div class="date">Tuesday, December 1, 2026</div>',
+		);
+		expect(pages[2]).toContain(
+			'<div class="date">Monday, December 7, 2026</div>',
+		);
+	});
+
+	it("keeps same-VIN rows with differing rDate values on one VIN page using the first valid rDate", () => {
+		const html = buildOrderDocumentHtml(
+			[
+				createMockRow("1", {
+					vin: "VIN-SAME-1",
+					partNumber: "PN-1",
+					rDate: "2026-12-01",
+				}),
+				createMockRow("2", {
+					vin: "VIN-SAME-1",
+					partNumber: "PN-2",
+					rDate: "2026-12-08",
+				}),
+			],
+			fixedDate,
+		);
+
+		const pages = html.split('<div class="page">').slice(1);
+		expect(pages).toHaveLength(1);
+		expect(pages[0]).toContain(
+			'<div class="date">Tuesday, December 1, 2026</div>',
+		);
+		expect(pages[0]).toContain('<span class="part-num">PN-1</span>');
+		expect(pages[0]).toContain('<span class="part-num">PN-2</span>');
+	});
+
+	it("carries the resolved rDate across multi-page continuations for the same VIN", () => {
+		const rows = Array.from({ length: PARTS_PER_ORDER_PAGE + 1 }, (_, index) =>
+			createMockRow(`row-${index + 1}`, {
+				vin: "VF1MULTIPAGE_RDATE",
+				partNumber: `PN-${index + 1}`,
+				description: `Part Description ${index + 1}`,
+				rDate: "2026-12-01",
+			}),
+		);
+
+		const html = buildOrderDocumentHtml(rows, fixedDate);
+		const pages = html.split('<div class="page">').slice(1);
+		expect(pages).toHaveLength(2);
+		expect(pages[0]).toContain(
+			'<div class="date">Tuesday, December 1, 2026 (1/2)</div>',
+		);
+		expect(pages[1]).toContain(
+			'<div class="date">Tuesday, December 1, 2026 (2/2)</div>',
+		);
+	});
 });
 
 describe("printOrderDocument", () => {
@@ -573,6 +849,30 @@ describe("printOrderDocument", () => {
 			expect(mockWindowFocus).toHaveBeenCalledTimes(1);
 			expect(mockWindowPrint).toHaveBeenCalledTimes(1);
 			expect(mockWindowClose).toHaveBeenCalledTimes(1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("writes the row's request date in the header to the print popup window", () => {
+		vi.useFakeTimers();
+		try {
+			const row = createMockRow("1", {
+				rDate: "2026-12-01",
+				description: "Brake Pad",
+				partNumber: "BP-200",
+			});
+
+			printOrderDocument([row]);
+
+			const printWin = mockWindowOpen.mock.results[0]?.value;
+			const writtenHtml = printWin?.document.write.mock.calls[0]?.[0] ?? "";
+
+			expect(writtenHtml).toContain(
+				'<div class="date">Tuesday, December 1, 2026</div>',
+			);
+
+			vi.advanceTimersByTime(1000);
 		} finally {
 			vi.useRealTimers();
 		}
