@@ -32,6 +32,11 @@ interface DateTimePickerProps {
 	 * digits and the LTR layout are unchanged.
 	 */
 	lang?: Language;
+	/**
+	 * Called when the user picks an hour, minute or AM/PM, with the resulting
+	 * 24-hour time. Lets a parent keep a time chosen while no date is selected.
+	 */
+	onTimeChange?: (time: { hours: number; minutes: number }) => void;
 }
 
 /** Arabic text only — sets lang/dir/font on the text, never the layout. */
@@ -54,6 +59,7 @@ export default function DateTimePicker({
 	date,
 	setDate,
 	lang = "en",
+	onTimeChange,
 }: DateTimePickerProps) {
 	const dayPickerLocale = lang === "ar" ? arDayPickerLocale : undefined;
 	const [time, setTime] = React.useState({ h: "12", m: "00", ampm: "AM" });
@@ -79,6 +85,13 @@ export default function DateTimePicker({
 		}
 	}, [date]);
 
+	const toHours24 = (timeParts: typeof time) => {
+		let h = parseInt(timeParts.h, 10);
+		if (timeParts.ampm === "PM" && h < 12) h += 12;
+		if (timeParts.ampm === "AM" && h === 12) h = 0;
+		return h;
+	};
+
 	const updateDate = (newDay: Date | undefined, timeParts: typeof time) => {
 		if (!newDay) {
 			if (date) setDate(undefined);
@@ -86,10 +99,7 @@ export default function DateTimePicker({
 		}
 
 		const d = new Date(newDay);
-		let h = parseInt(timeParts.h, 10);
-		if (timeParts.ampm === "PM" && h < 12) h += 12;
-		if (timeParts.ampm === "AM" && h === 12) h = 0;
-		d.setHours(h, parseInt(timeParts.m, 10), 0, 0);
+		d.setHours(toHours24(timeParts), parseInt(timeParts.m, 10), 0, 0);
 
 		// Only update if different
 		if (date?.getTime() !== d.getTime()) {
@@ -107,6 +117,10 @@ export default function DateTimePicker({
 	const handleTimeChange = (part: keyof typeof time, val: string) => {
 		const newTime = { ...time, [part]: val };
 		setTime(newTime);
+		onTimeChange?.({
+			hours: toHours24(newTime),
+			minutes: parseInt(newTime.m, 10),
+		});
 
 		// If we have a date selected, update it immediately with the new time
 		if (date) {

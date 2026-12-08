@@ -313,6 +313,12 @@ export const en = {
 			pickDate: "Pick a date",
 			am: "AM",
 			pm: "PM",
+			shortcut2Days: "+2 Days",
+			shortcut1Week: "+1 Week",
+			shortcut10Days: "+10 Days",
+			shortcut2DaysAria: "Set reminder 2 days from today",
+			shortcut1WeekAria: "Set reminder 1 week from today",
+			shortcut10DaysAria: "Set reminder 10 days from today",
 		},
 		attachment: {
 			title: "Attachments",

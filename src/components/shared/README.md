@@ -28,7 +28,7 @@ Cross-cutting application shell, navigation, global search, grid column configur
 - `[BookingInquiryModal.tsx:BookingInquiryModal]`: Read-only three-column booking schedule inquiry dialog with search, incomplete-data fallback, and history dates.
 - `[RowModals.tsx:RowModals]`: Coordinator rendering `EditNoteModal`, `EditReminderModal`, `EditAttachmentModal`, `ArchiveReasonModal`, and optional `FreezeReasonModal` for `currentRow`.
 - `[EditNoteModal.tsx:EditNoteModal]`: Appends tagged user notes via `appendTaggedUserNote`, supports AlertDialog-gated history unlock, and scopes quick templates by `stage`.
-- `[EditReminderModal.tsx:EditReminderModal]`: Date/time and subject editor validating new/changed reminders with `ReminderInputSchema`, with quick templates and clear confirmation.
+- `[EditReminderModal.tsx:EditReminderModal]`: Date/time and subject editor with relative quick-date shortcut chips (`+2 Days`, `+1 Week`, `+10 Days` via `applyReminderDateOffset`/`isReminderOffsetActive`), validating new/changed reminders with `ReminderInputSchema`, quick templates, and clear confirmation.
 - `[EditAttachmentModal.tsx:EditAttachmentModal]`: Manages up to 5 uploaded storage files (`uploadToStorage`/`deleteFromStorage`) plus sanitized external attachment links (`sanitizeAttachmentLink`).
 - `[ArchiveReasonModal.tsx:ArchiveReasonModal]` & `[FreezeReasonModal.tsx:FreezeReasonModal]`: 200-character reason modals backed by `"reason"` quick-template queries/mutations.
 - `[ReorderReasonDialog.tsx:ReorderReasonDialog]`: Controlled reason input dialog disabling confirm while `reason.trim()` is empty.
