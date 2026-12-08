@@ -20,7 +20,7 @@ const escapeHtml = (value: unknown): string => {
  *
  * ## Features
  * - **VIN Grouping**: Automatically groups orders by vehicle (VIN) for organized processing
- * - **2-Column Grid**: Displays up to 18 parts per page (2 columns × 9 rows) with automatic continuation pages
+ * - **2-Column Grid**: Displays up to 18 parts per page (2 columns × 9 rows, filled vertically column-first) with automatic continuation pages
  * - **RTL Layout**: Arabic-first design with proper right-to-left text flow
  * - **Dual Typography**: Cairo font for Arabic, Inter for technical data (VIN, Part Numbers)
  * - **Signature Sections**: Dedicated approval areas for workshop manager and parts supervisor
@@ -36,7 +36,8 @@ const escapeHtml = (value: unknown): string => {
  * @since 2025-12-25
  */
 
-export const PARTS_PER_ORDER_PAGE = 18;
+export const ROWS_PER_ORDER_COLUMN = 9;
+export const PARTS_PER_ORDER_PAGE = ROWS_PER_ORDER_COLUMN * 2;
 
 /**
  * Normalizes whitespace in a printable part description and falls back to "-" when empty.
@@ -228,10 +229,12 @@ export const buildOrderDocumentHtml = (
                     border-radius: 4px;
                 }
 
-                /* Parts Grid: 2 columns × 9 rows sharing row tracks */
+                /* Parts Grid: 2 columns × 9 rows filled vertically (col 1 rows 1-9, then col 2 rows 1-9) */
                 .parts-container { 
                     display: grid; 
                     grid-template-columns: repeat(2, minmax(0, 1fr));
+                    grid-template-rows: repeat(${ROWS_PER_ORDER_COLUMN}, auto);
+                    grid-auto-flow: column;
                     column-gap: 24px;
                     row-gap: 0;
                     margin-top: 8px; 
@@ -443,7 +446,7 @@ export const buildOrderDocumentHtml = (
  * @returns {void}
  *
  * @remarks
- * - Each unique VIN generates one or more pages (up to 18 parts per page in a 2-column × 9-row grid)
+ * - Each unique VIN generates one or more pages (up to 18 parts per page in a 2-column × 9-row grid filled vertically)
  * - Documents open in new window for isolated printing
  *
  * @example

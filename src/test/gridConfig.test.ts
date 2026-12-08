@@ -133,7 +133,7 @@ describe("Grid Column Configuration Selection Fix", () => {
 			expect(typeof descCol.valueParser).toBe("function");
 		});
 
-		it("should keep unchanged legacy >50-char description without truncating or toasting", () => {
+		it("should keep unchanged legacy >PART_DESCRIPTION_MAX_LENGTH description without truncating or toasting", () => {
 			const { parser } = getDescriptionColumn();
 			const legacyOverlong = "D".repeat(PART_DESCRIPTION_MAX_LENGTH + 15);
 

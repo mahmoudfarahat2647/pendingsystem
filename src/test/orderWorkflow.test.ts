@@ -163,7 +163,7 @@ describe("checkVinPartDuplicate", () => {
 });
 
 describe("checkDescriptionConflict", () => {
-	it("ignores legacy >50-char descriptions while still catching conflicts for <=50-char rows", () => {
+	it("ignores legacy >PART_DESCRIPTION_MAX_LENGTH descriptions while still catching conflicts for <=PART_DESCRIPTION_MAX_LENGTH rows", () => {
 		const legacyOverlongDesc = "L".repeat(PART_DESCRIPTION_MAX_LENGTH + 5);
 		const validExistingDesc = "Existing Short Part Name";
 		const paddedValidDesc = `  ${"P".repeat(PART_DESCRIPTION_MAX_LENGTH - 1)}  `;
@@ -211,19 +211,19 @@ describe("checkDescriptionConflict", () => {
 	});
 
 	it("returns no conflict for matching descriptions or the current row", () => {
-		const exactFifty = "E".repeat(PART_DESCRIPTION_MAX_LENGTH);
+		const exactLimit = "E".repeat(PART_DESCRIPTION_MAX_LENGTH);
 		const rows: PendingRow[] = [
 			createMockRow({
 				id: "row-1",
 				partNumber: "PN-300",
-				description: exactFifty,
+				description: exactLimit,
 			}),
 		];
 
 		expect(
 			checkDescriptionConflict(
 				"pn-300",
-				`  ${exactFifty.toLowerCase()}  `,
+				`  ${exactLimit.toLowerCase()}  `,
 				rows,
 			),
 		).toEqual({ hasConflict: false });
