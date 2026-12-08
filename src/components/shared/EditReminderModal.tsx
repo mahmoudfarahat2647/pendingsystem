@@ -3,7 +3,7 @@
 import { cva } from "class-variance-authority";
 import { format } from "date-fns";
 import { Bell, Plus, Trash2 } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { LocalizedScope } from "@/components/shared/LocalizedScope";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ import { FOCUS_CHAMPAGNE_VISIBLE } from "@/lib/focusStyles";
 import {
 	applyReminderDateOffset,
 	isReminderOffsetActive,
+	type ReminderTimeOfDay,
 } from "@/lib/reminderShortcuts";
 import { ReminderInputSchema } from "@/schemas/order.schema";
 
@@ -105,6 +106,16 @@ export const EditReminderModal = ({
 	const [isAddingTemplate, setIsAddingTemplate] = useState(false);
 	const [newTemplate, setNewTemplate] = useState("");
 	const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+	// The time the picker currently shows, kept so a quick-date shortcut can
+	// reuse it when no date is selected (otherwise it falls back to 12:00).
+	const pickedTimeRef = useRef<ReminderTimeOfDay | null>(null);
+
+	const handlePickerDateChange = (d: Date | undefined) => {
+		if (d) {
+			pickedTimeRef.current = { hours: d.getHours(), minutes: d.getMinutes() };
+		}
+		setDateTime(d);
+	};
 
 	useEffect(() => {
 		if (open) {
@@ -114,13 +125,23 @@ export const EditReminderModal = ({
 				// Construct date safely
 				const d = new Date(`${dateStr}T${timeStr}`);
 				if (!Number.isNaN(d.getTime())) {
+					pickedTimeRef.current = {
+						hours: d.getHours(),
+						minutes: d.getMinutes(),
+					};
 					setDateTime(d);
 				} else {
+					pickedTimeRef.current = null;
 					setDateTime(undefined);
 				}
 			} else {
 				// Default to Today if no data
-				setDateTime(new Date());
+				const today = new Date();
+				pickedTimeRef.current = {
+					hours: today.getHours(),
+					minutes: today.getMinutes(),
+				};
+				setDateTime(today);
 			}
 
 			setSubject(initialData?.subject || "");
@@ -272,8 +293,11 @@ export const EditReminderModal = ({
 								<div className="flex flex-col gap-4">
 									<DateTimePicker
 										date={dateTime}
-										setDate={setDateTime}
+										setDate={handlePickerDateChange}
 										lang={lang}
+										onTimeChange={(time) => {
+											pickedTimeRef.current = time;
+										}}
 									/>
 									<fieldset
 										aria-labelledby={dateTimeLabelId}
@@ -297,6 +321,7 @@ export const EditReminderModal = ({
 																new Date(),
 																prev,
 																shortcut.offsetDays,
+																pickedTimeRef.current,
 															),
 														)
 													}

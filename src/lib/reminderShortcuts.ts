@@ -3,6 +3,12 @@ import { addDays, isSameDay, startOfDay } from "date-fns";
 const DEFAULT_REMINDER_HOUR = 12;
 const DEFAULT_REMINDER_MINUTE = 0;
 
+/** A local wall-clock time of day (24-hour `hours`). */
+export interface ReminderTimeOfDay {
+	hours: number;
+	minutes: number;
+}
+
 function isValidDate(date: Date | undefined): date is Date {
 	return date !== undefined && !Number.isNaN(date.getTime());
 }
@@ -13,21 +19,24 @@ function getShortcutDay(now: Date, offsetDays: number): Date {
 
 /**
  * Returns today's calendar date plus `offsetDays` in local time, preserving
- * hours and minutes from `selected` (or defaulting to 12:00 when unset/invalid).
- * Always counts from `now` so repeated clicks never stack.
+ * hours and minutes from `selected`. When `selected` is unset/invalid it uses
+ * `fallbackTime` (the time the user already picked with no date selected),
+ * else 12:00. Always counts from `now` so repeated clicks never stack.
  */
 export function applyReminderDateOffset(
 	now: Date,
 	selected: Date | undefined,
 	offsetDays: number,
+	fallbackTime?: ReminderTimeOfDay | null,
 ): Date {
 	const target = getShortcutDay(now, offsetDays);
-	const hasValidSelected = isValidDate(selected);
-	const hours = hasValidSelected ? selected.getHours() : DEFAULT_REMINDER_HOUR;
-	const minutes = hasValidSelected
-		? selected.getMinutes()
-		: DEFAULT_REMINDER_MINUTE;
-	target.setHours(hours, minutes, 0, 0);
+	if (isValidDate(selected)) {
+		target.setHours(selected.getHours(), selected.getMinutes(), 0, 0);
+	} else if (fallbackTime) {
+		target.setHours(fallbackTime.hours, fallbackTime.minutes, 0, 0);
+	} else {
+		target.setHours(DEFAULT_REMINDER_HOUR, DEFAULT_REMINDER_MINUTE, 0, 0);
+	}
 	return target;
 }
 

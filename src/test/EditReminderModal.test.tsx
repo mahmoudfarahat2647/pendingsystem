@@ -352,4 +352,87 @@ describe("EditReminderModal quick date shortcuts", () => {
 		expect(onSave).not.toHaveBeenCalled();
 		expect(onOpenChange).not.toHaveBeenCalledWith(false);
 	});
+
+	describe("with no date selected (debate-review F1)", () => {
+		// Radix Select relies on pointer-capture and scrollIntoView, which jsdom lacks.
+		beforeEach(() => {
+			Element.prototype.hasPointerCapture ??= () => false;
+			Element.prototype.releasePointerCapture ??= () => {};
+			Element.prototype.scrollIntoView ??= () => {};
+		});
+
+		const pickOption = async (
+			user: ReturnType<typeof userEvent.setup>,
+			trigger: HTMLElement,
+			option: string,
+		) => {
+			await user.click(trigger);
+			await user.click(await screen.findByRole("option", { name: option }));
+		};
+
+		it("keeps a time picked before any date is selected instead of resetting it to 12:00", async () => {
+			const user = userEvent.setup();
+			const onSave = vi.fn();
+
+			render(
+				<EditReminderModal
+					open
+					onOpenChange={vi.fn()}
+					initialData={{ date: "invalid", time: "", subject: "Check" }}
+					onSave={onSave}
+				/>,
+			);
+
+			const [hour, minute, ampm] = screen.getAllByRole("combobox");
+			await pickOption(user, hour, "03");
+			await pickOption(user, minute, "45");
+			await pickOption(user, ampm, "PM");
+
+			await user.click(
+				screen.getByRole("button", { name: "Set reminder 2 days from today" }),
+			);
+			await user.click(screen.getByRole("button", { name: "Save Reminder" }));
+
+			expect(onSave).toHaveBeenCalledWith({
+				date: "2026-06-17",
+				time: "15:45",
+				subject: "Check",
+			});
+		});
+
+		it("keeps the shown time when the day is deselected and then a shortcut is clicked", async () => {
+			const user = userEvent.setup();
+			const onSave = vi.fn();
+
+			render(
+				<EditReminderModal
+					open
+					onOpenChange={vi.fn()}
+					initialData={{ date: "2026-06-20", time: "09:15", subject: "" }}
+					onSave={onSave}
+				/>,
+			);
+
+			// Clicking the already-selected day clears the date (single mode, not required).
+			await user.click(screen.getByRole("button", { name: "June 20th, 2026" }));
+			const grid = await screen.findByRole("grid");
+			await user.click(
+				within(grid).getByRole("button", { name: /June 20th, 2026/i }),
+			);
+			expect(
+				screen.getByRole("button", { name: "Pick a date" }),
+			).toBeInTheDocument();
+
+			await user.click(
+				screen.getByRole("button", { name: "Set reminder 1 week from today" }),
+			);
+			await user.click(screen.getByRole("button", { name: "Save Reminder" }));
+
+			expect(onSave).toHaveBeenCalledWith({
+				date: "2026-06-22",
+				time: "09:15",
+				subject: "",
+			});
+		});
+	});
 });
