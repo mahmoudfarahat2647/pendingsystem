@@ -310,6 +310,12 @@ export const ar: Dictionary = {
 			pickDate: "اختر تاريخًا",
 			am: "ص",
 			pm: "م",
+			shortcut2Days: "بعد 2 يوم",
+			shortcut1Week: "بعد 1 أسبوع",
+			shortcut10Days: "بعد 10 أيام",
+			shortcut2DaysAria: "تعيين التذكير بعد 2 يوم من اليوم",
+			shortcut1WeekAria: "تعيين التذكير بعد 1 أسبوع من اليوم",
+			shortcut10DaysAria: "تعيين التذكير بعد 10 أيام من اليوم",
 		},
 		attachment: {
 			title: "المرفقات",

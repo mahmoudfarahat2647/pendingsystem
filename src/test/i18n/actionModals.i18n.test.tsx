@@ -226,7 +226,7 @@ describe("action modals i18n (Wave 5)", () => {
 			).toBeInTheDocument();
 		});
 
-		it("EditReminderModal renders Arabic copy", () => {
+		it("EditReminderModal renders Arabic copy and quick date shortcuts with Western digits", () => {
 			render(
 				<EditReminderModal
 					open
@@ -242,6 +242,24 @@ describe("action modals i18n (Wave 5)", () => {
 			expect(
 				screen.getByRole("button", { name: "حفظ التذكير" }),
 			).toBeInTheDocument();
+
+			const shortcutGroup = screen.getByRole("group", {
+				name: "التاريخ والوقت",
+			});
+			expect(shortcutGroup).not.toHaveAttribute("dir", "rtl");
+
+			for (const [ariaName, labelText] of [
+				["تعيين التذكير بعد 2 يوم من اليوم", "بعد 2 يوم"],
+				["تعيين التذكير بعد 1 أسبوع من اليوم", "بعد 1 أسبوع"],
+				["تعيين التذكير بعد 10 أيام من اليوم", "بعد 10 أيام"],
+			] as const) {
+				const btn = screen.getByRole("button", { name: ariaName });
+				expect(btn).toBeInTheDocument();
+				expect(btn).toHaveTextContent(labelText);
+				const scopedLabel = btn.querySelector("span[lang='ar'][dir='rtl']");
+				expect(scopedLabel).not.toBeNull();
+				expect(scopedLabel).toHaveClass("font-arabic");
+			}
 		});
 
 		it("EditAttachmentModal renders Arabic copy and keeps file names", () => {
@@ -324,6 +342,16 @@ describe("action modals i18n (Wave 5)", () => {
 	});
 
 	describe("reminder date picker", () => {
+		beforeEach(() => {
+			// Pin clock to the test fixture's month so uncontrolled DayPicker opens on September 2026.
+			vi.useFakeTimers({ toFake: ["Date"] });
+			vi.setSystemTime(new Date(2026, 8, 24, 10, 0, 0));
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
 		it("shows an Arabic date, calendar and AM/PM with Western digits", async () => {
 			const user = userEvent.setup();
 			render(

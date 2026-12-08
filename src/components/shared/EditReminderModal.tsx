@@ -1,8 +1,9 @@
 "use client";
 
+import { cva } from "class-variance-authority";
 import { format } from "date-fns";
 import { Bell, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { LocalizedScope } from "@/components/shared/LocalizedScope";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,56 @@ import {
 	useRemoveQuickTemplateMutation,
 } from "@/hooks/queries/useQuickTemplatesQuery";
 import { useT } from "@/hooks/useT";
+import type { TranslationKey } from "@/i18n/dictionaries/en";
+import { FOCUS_CHAMPAGNE_VISIBLE } from "@/lib/focusStyles";
+import {
+	applyReminderDateOffset,
+	isReminderOffsetActive,
+} from "@/lib/reminderShortcuts";
 import { ReminderInputSchema } from "@/schemas/order.schema";
+
+interface ReminderDateShortcut {
+	offsetDays: number;
+	labelKey: TranslationKey;
+	ariaLabelKey: TranslationKey;
+}
+
+const REMINDER_DATE_SHORTCUTS: readonly ReminderDateShortcut[] = [
+	{
+		offsetDays: 2,
+		labelKey: "modals.reminder.shortcut2Days",
+		ariaLabelKey: "modals.reminder.shortcut2DaysAria",
+	},
+	{
+		offsetDays: 7,
+		labelKey: "modals.reminder.shortcut1Week",
+		ariaLabelKey: "modals.reminder.shortcut1WeekAria",
+	},
+	{
+		offsetDays: 10,
+		labelKey: "modals.reminder.shortcut10Days",
+		ariaLabelKey: "modals.reminder.shortcut10DaysAria",
+	},
+];
+
+const shortcutChipVariants = cva(
+	[
+		FOCUS_CHAMPAGNE_VISIBLE,
+		"inline-flex items-center justify-center whitespace-nowrap h-7 px-2.5 rounded-md border text-xs font-medium transition-colors dark:focus-visible:border-champagne",
+	],
+	{
+		variants: {
+			active: {
+				true: "bg-renault-yellow/10 border-amber-500/80 dark:border-renault-yellow text-amber-800 dark:text-renault-yellow hover:bg-renault-yellow/15",
+				false:
+					"bg-gray-100 dark:bg-[#2c2c2e] border-black/10 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-[#3c3c3e] hover:text-gray-900 dark:hover:text-gray-100",
+			},
+		},
+		defaultVariants: {
+			active: false,
+		},
+	},
+);
 
 interface EditReminderModalProps {
 	open: boolean;
@@ -45,6 +95,7 @@ export const EditReminderModal = ({
 	onSave,
 }: EditReminderModalProps) => {
 	const { t, lang } = useT();
+	const dateTimeLabelId = useId();
 	const { data: reminderTemplates = [] } = useQuickTemplatesQuery("reminder");
 	const addMutation = useAddQuickTemplateMutation("reminder");
 	const removeMutation = useRemoveQuickTemplateMutation("reminder");
@@ -121,13 +172,15 @@ export const EditReminderModal = ({
 		}
 	};
 
+	const now = new Date();
+
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent
 				closeLabel={t("common.close")}
-				className="bg-white dark:bg-[#1c1c1e] text-black dark:text-white border-black/10 dark:border-white/10 sm:max-w-md p-0 gap-0 overflow-hidden"
+				className="flex flex-col max-h-[85dvh] bg-white dark:bg-[#1c1c1e] text-black dark:text-white border-black/10 dark:border-white/10 sm:max-w-md p-0 gap-0 overflow-hidden"
 			>
-				<DialogHeader className="px-6 py-4 flex flex-row items-center justify-between border-b border-black/10 dark:border-white/5 space-y-0 relative">
+				<DialogHeader className="shrink-0 px-6 py-4 flex flex-row items-center justify-between border-b border-black/10 dark:border-white/5 space-y-0 relative">
 					<div className="flex-1 flex justify-start">
 						<Button
 							variant="ghost"
@@ -153,7 +206,7 @@ export const EditReminderModal = ({
 					<div className="flex-1" />
 				</DialogHeader>
 
-				<div className="relative">
+				<div className="relative flex-1 min-h-0 flex flex-col">
 					{/* Confirmation Overlay */}
 					{showDeleteConfirm && (
 						<div className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-white dark:bg-[#1c1c1e]/80 backdrop-blur-sm animate-in fade-in duration-200">
@@ -204,20 +257,59 @@ export const EditReminderModal = ({
 						</div>
 					)}
 
-					<div className="p-6 space-y-6">
+					<div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] p-6 pr-4 space-y-6">
 						{/* Inputs Section */}
 						<div className="space-y-4">
 							<div className="space-y-2">
-								<Label className="text-xs text-gray-600 dark:text-gray-400 uppercase tracking-wider">
+								<Label
+									id={dateTimeLabelId}
+									className="text-xs text-gray-600 dark:text-gray-400 uppercase tracking-wider"
+								>
 									<LocalizedScope lang={lang}>
 										{t("modals.reminder.dateTime")}
 									</LocalizedScope>
 								</Label>
-								<DateTimePicker
-									date={dateTime}
-									setDate={setDateTime}
-									lang={lang}
-								/>
+								<div className="flex flex-col gap-4">
+									<DateTimePicker
+										date={dateTime}
+										setDate={setDateTime}
+										lang={lang}
+									/>
+									<fieldset
+										aria-labelledby={dateTimeLabelId}
+										className="flex flex-wrap items-center gap-2"
+									>
+										{REMINDER_DATE_SHORTCUTS.map((shortcut) => {
+											const isActive = isReminderOffsetActive(
+												now,
+												dateTime,
+												shortcut.offsetDays,
+											);
+											return (
+												<button
+													key={shortcut.offsetDays}
+													type="button"
+													aria-label={t(shortcut.ariaLabelKey)}
+													aria-pressed={isActive}
+													onClick={() =>
+														setDateTime((prev) =>
+															applyReminderDateOffset(
+																new Date(),
+																prev,
+																shortcut.offsetDays,
+															),
+														)
+													}
+													className={shortcutChipVariants({ active: isActive })}
+												>
+													<LocalizedScope lang={lang}>
+														{t(shortcut.labelKey)}
+													</LocalizedScope>
+												</button>
+											);
+										})}
+									</fieldset>
+								</div>
 							</div>
 
 							<div className="space-y-2">
@@ -306,7 +398,7 @@ export const EditReminderModal = ({
 					</div>
 				</div>
 
-				<DialogFooter className="p-6 pt-0 gap-3 sm:gap-0 sm:justify-between grid grid-cols-2">
+				<DialogFooter className="shrink-0 p-6 pt-0 gap-3 sm:gap-0 sm:justify-between grid grid-cols-2">
 					<Button
 						variant="ghost"
 						onClick={() => onOpenChange(false)}
