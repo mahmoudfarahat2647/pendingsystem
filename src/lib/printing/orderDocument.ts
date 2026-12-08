@@ -38,15 +38,25 @@ const escapeHtml = (value: unknown): string => {
 
 export const ROWS_PER_ORDER_COLUMN = 9;
 export const PARTS_PER_ORDER_PAGE = ROWS_PER_ORDER_COLUMN * 2;
+export const PRINT_DESCRIPTION_MAX_LENGTH = 25;
 
 /**
- * Normalizes whitespace in a printable part description and falls back to "-" when empty.
+ * Normalizes whitespace in a printable part description, truncates values exceeding
+ * `maxLength` with a trailing ellipsis ("…"), and falls back to "-" when empty.
  */
 export const formatPrintableDescription = (
 	value: string | null | undefined,
+	maxLength: number = PRINT_DESCRIPTION_MAX_LENGTH,
 ): string => {
 	const normalized = (value ?? "").trim().replace(/\s+/g, " ");
-	return normalized || "-";
+	if (!normalized) return "-";
+	const chars = Array.from(normalized);
+	if (chars.length <= maxLength) return normalized;
+	if (maxLength <= 1) return chars.slice(0, Math.max(0, maxLength)).join("");
+	return `${chars
+		.slice(0, maxLength - 1)
+		.join("")
+		.trimEnd()}…`;
 };
 
 /**
@@ -362,7 +372,7 @@ export const buildOrderDocumentHtml = (
 		return `
             <div class="part-item">
                 <span class="${qtyClass}">${quantity}</span>
-                <span class="part-desc" style="${inStock ? "font-weight: 900;" : ""}">${indicator}${partDescription}</span>
+                <span class="part-desc" dir="auto" style="${inStock ? "font-weight: 900;" : ""}">${indicator}${partDescription}</span>
                 <span class="part-num">${partNumber}</span>
             </div>
         `;

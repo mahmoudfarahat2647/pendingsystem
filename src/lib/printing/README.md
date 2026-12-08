@@ -12,7 +12,7 @@ Print-isolated HTML document and label generators that open dedicated browser wi
 ## Invariants
 - `[orderDocument.ts:printOrderDocument]` and `[reservationLabels.ts:printReservationLabels]` show a browser alert and return early when `selected.length === 0`, and return without throwing if `window.open("", "_blank")` returns `null`.
 - Both generators HTML-escape (`&`, `<`, `>`, `"`, `'`) all interpolated row fields through `escapeHtml` before writing HTML to the popup document.
-- `[orderDocument.ts:printOrderDocument]` groups rows by `row.vin || "Unknown"` (one or more `.page` elements per VIN), limits display to 18 items per page across 2 columns of 9 rows filled vertically (`ROWS_PER_ORDER_COLUMN = 9`, `PARTS_PER_ORDER_PAGE = 18`) with continuation pages for >18 items, and highlights in-stock statuses matching `["arrived", "reserve", "labeled", "available"]` (case-insensitive).
+- `[orderDocument.ts:printOrderDocument]` groups rows by `row.vin || "Unknown"` (one or more `.page` elements per VIN), limits display to 18 items per page across 2 columns of 9 rows filled vertically (`ROWS_PER_ORDER_COLUMN = 9`, `PARTS_PER_ORDER_PAGE = 18`) with continuation pages for >18 items, truncates printed part descriptions to `PRINT_DESCRIPTION_MAX_LENGTH = 25` characters with a trailing `…` via `formatPrintableDescription` (without mutating stored rows), and highlights in-stock statuses matching `["arrived", "reserve", "labeled", "available"]` (case-insensitive).
 - `[reservationLabels.ts:printReservationLabels]` maps normalized company names (`"Zeekr"` -> `ZEEKR_LOGO_SVG`, `"Renault"` -> `RENAULT_LOGO_SVG`, default -> `PENDINGSYSTEM_LOGO_SVG`) and formats the reservation date using `toLocaleDateString("en-GB")`.
 
 ## Side Effects
