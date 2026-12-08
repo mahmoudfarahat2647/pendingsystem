@@ -22,6 +22,7 @@ const mockGridProps = vi.hoisted(() => ({
 
 const mockDraftSession = vi.hoisted(() => ({
 	workingRows: null as PendingRow[] | null,
+	applyCommand: vi.fn(),
 }));
 
 const mockPrinting = vi.hoisted(() => ({
@@ -86,7 +87,7 @@ vi.mock("@/hooks/queries/useOrdersQuery", () => ({
 vi.mock("@/hooks/useDraftSession", () => ({
 	useDraftSession: (_stage?: string) => ({
 		workingRows: mockDraftSession.workingRows,
-		applyCommand: vi.fn(),
+		applyCommand: mockDraftSession.applyCommand,
 		saving: false,
 	}),
 }));
@@ -224,6 +225,67 @@ describe("MainSheetPage - Print Order integration", () => {
 		expect(mockPrinting.printOrderDocument).toHaveBeenCalledTimes(1);
 		expect(mockPrinting.printOrderDocument).toHaveBeenCalledWith([
 			draftUpdatedPendingRow,
+		]);
+	});
+
+	it("records rDate cell edits via applyCommand and passes the updated rDate to printOrderDocument", async () => {
+		const updatedPendingRow: PendingRow = {
+			...pendingRow,
+			rDate: "2026-12-01",
+		};
+
+		const { rerender } = renderPage();
+		selectRows([pendingRow]);
+
+		type CellChangedParam = Parameters<
+			NonNullable<DataGridProps<PendingRow>["onCellValueChanged"]>
+		>[0];
+
+		const cellEvent = {
+			data: pendingRow,
+			colDef: { field: "rDate" },
+			oldValue: "2026-09-01",
+			newValue: "2026-12-01",
+		} as CellChangedParam;
+
+		await act(async () => {
+			await mockGridProps.props?.onCellValueChanged?.(cellEvent);
+		});
+
+		expect(mockDraftSession.applyCommand).toHaveBeenCalledTimes(1);
+		expect(mockDraftSession.applyCommand).toHaveBeenCalledWith({
+			type: "patchRow",
+			id: pendingRow.id,
+			sourceStage: "main",
+			destinationStage: "main",
+			updates: { rDate: "2026-12-01" },
+			previousValues: {},
+		});
+
+		mockDraftSession.workingRows = [
+			updatedPendingRow,
+			reserveRow,
+			reorderRow,
+			holdRow,
+			arrivedRow,
+		];
+
+		rerender(
+			<QueryClientProvider client={queryClient}>
+				<TooltipProvider>
+					<MainSheetPage />
+				</TooltipProvider>
+			</QueryClientProvider>,
+		);
+
+		const printButton = screen.getByRole("button", { name: "Print order" });
+		expect(printButton).toBeEnabled();
+
+		fireEvent.click(printButton);
+
+		expect(mockPrinting.printOrderDocument).toHaveBeenCalledTimes(1);
+		expect(mockPrinting.printOrderDocument).toHaveBeenCalledWith([
+			updatedPendingRow,
 		]);
 	});
 });
