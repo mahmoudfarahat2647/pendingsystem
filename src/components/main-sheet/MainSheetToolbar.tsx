@@ -56,6 +56,7 @@ interface MainSheetToolbarProps {
 	onExtract: () => void;
 	onFilterToggle: () => void;
 	onLockToggle: () => void;
+	onPrint: () => void;
 	onReserve: () => void;
 	onUpdateStatus?: (status: string) => void;
 	partStatuses?: PartStatusDef[];
@@ -80,6 +81,7 @@ export const MainSheetToolbar = ({
 	onExtract,
 	onFilterToggle,
 	onLockToggle,
+	onPrint,
 	onReserve,
 	onUpdateStatus,
 	partStatuses = [],
@@ -216,13 +218,15 @@ export const MainSheetToolbar = ({
 								type="button"
 								variant="ghost"
 								size="icon"
-								aria-label="Print"
+								aria-label="Print order"
 								className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 h-8 w-8"
+								onClick={onPrint}
+								disabled={selectedCount === 0}
 							>
 								<Printer className="h-4 w-4" />
 							</Button>
 						</TooltipTrigger>
-						<TooltipContent>Print</TooltipContent>
+						<TooltipContent>Print Order</TooltipContent>
 					</Tooltip>
 
 					<Tooltip>

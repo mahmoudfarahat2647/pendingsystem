@@ -84,6 +84,7 @@ const mainSheetProps: ComponentProps<typeof MainSheetToolbar> = {
 	onExtract: vi.fn(),
 	onFilterToggle: vi.fn(),
 	onLockToggle: vi.fn(),
+	onPrint: vi.fn(),
 	onReserve: vi.fn(),
 	partStatuses,
 	rowData: singleVinRows,
