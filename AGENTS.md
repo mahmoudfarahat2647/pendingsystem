@@ -33,9 +33,11 @@ pnpm run testsprite              # Prints TestSprite MCP guidance
 
 `pnpm install` (via the `prepare` script) installs Husky hooks. Normal commits run the Husky pre-commit hook, which applies Biome safe fixes to staged files and retries with unsafe fixes if needed.
 
-**Quality gates before merging:** `pnpm run lint` -> `pnpm run type-check` -> `pnpm run test` -> `pnpm run build`. Add `pnpm run docs:validate` whenever README/docs guidance changes. For docs-only edits, run at least `pnpm run docs:validate`; run the full gates when touching source behavior.
+**Default verification after localized source edits:** run targeted Vitest tests for touched modules and direct callers (`pnpm exec vitest run <test-files>` or `pnpm exec vitest related <changed-files> --run`), plus `pnpm run lint` and `pnpm run type-check`. Add `pnpm run docs:validate` whenever README/docs guidance changes. For docs-only edits, run at least `pnpm run docs:validate`.
 
-`pnpm run build` can take several minutes. Announce it before starting and prefer `pnpm run type-check` for fast TypeScript validation unless production output is the goal.
+**Full quality gates before merging (or after cross-cutting/shared changes):** `pnpm run lint` -> `pnpm run type-check` -> `pnpm run test` -> `pnpm run build`. Reserve the full `pnpm run test` suite for cross-cutting changes (shared schemas, store slices, core services/hooks, auth/middleware, or test/build config), pre-merge/release checks, or explicit user requests.
+
+Both `pnpm run test` (full suite) and `pnpm run build` can take several minutes. Announce them before starting and prefer targeted Vitest runs plus `pnpm run type-check` during normal edits unless full-suite or production output is the goal.
 
 ## Architecture
 
@@ -339,7 +341,7 @@ When performing any refactor, optimization, or code cleanup:
 
 - When a review or audit skill is invoked (`/bug-review`, `/production-code-audit`, `/requesting-code-review`, etc.), deliver only the findings report unless the user explicitly asks to apply fixes.
 - For bug-review and adversarial review workflows, verify each finding is a real issue in the current codebase before proposing any fix.
-- After source code edits, run `pnpm run type-check` and `pnpm run lint` before declaring the task done. For docs-only edits, run `pnpm run docs:validate`; add full gates if source files changed.
+- After source code edits, run targeted Vitest tests for the affected area plus `pnpm run type-check` and `pnpm run lint` before declaring the task done. Do not run the full `pnpm run test` suite for localized edits unless the change is cross-cutting, pre-merge, or explicitly requested. For docs-only edits, run `pnpm run docs:validate`.
 - Keep planning proportional. For simple UI additions or single-file changes, implement directly.
 - When presenting approaches, offer 2-3 concise options with trade-offs and wait for the user to choose before deep-diving.
 - If asked to save a general plan, write it to a `.md` file in the project root and stop before implementation. If implementing from an Obsidian spec, plans belong in `docs/superpowers/plans/`.
@@ -353,6 +355,7 @@ The following slash commands are deprecated. Do not suggest or invoke them:
 
 ## Build and Long-Running Tasks
 
+- Do not run the full `pnpm run test` suite after routine/localized edits; prefer targeted `pnpm exec vitest run <test-files>` (or `pnpm exec vitest related <files> --run`). Reserve full `pnpm run test` for cross-cutting changes, pre-merge verification, or explicit user requests, and announce it before starting.
 - Announce `pnpm run build` before starting; it can take several minutes.
 - Prefer `pnpm run type-check` for quick validation unless production output is explicitly needed.
 - Prefer read-only `pnpm run lint` over `pnpm run lint:fix` unless the task is specifically to auto-fix.
