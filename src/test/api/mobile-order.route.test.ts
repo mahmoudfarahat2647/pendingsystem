@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PART_DESCRIPTION_MAX_LENGTH } from "@/domain/order/constants";
+import { MOBILE_PART_DESCRIPTION_MAX_LENGTH } from "@/schemas/mobileOrder.schema";
 
 // We test the handler logic by mocking the Supabase RPC calls (rate limiting
 // and the bulk insert) rather than the old per-row insert() chain — the
@@ -230,13 +230,13 @@ describe("POST /api/mobile-order — payload bounds", () => {
 		expect(res.status).toBe(400);
 	});
 
-	it("accepts a part description at PART_DESCRIPTION_MAX_LENGTH and returns 400 when exceeded", async () => {
+	it("accepts a part description at MOBILE_PART_DESCRIPTION_MAX_LENGTH (500) and returns 400 when exceeded", async () => {
 		const validReq = makeRequest({
 			company: "Zeekr",
 			parts: [
 				{
 					partNumber: "A1",
-					description: "D".repeat(PART_DESCRIPTION_MAX_LENGTH),
+					description: "D".repeat(MOBILE_PART_DESCRIPTION_MAX_LENGTH),
 				},
 			],
 		});
@@ -248,7 +248,7 @@ describe("POST /api/mobile-order — payload bounds", () => {
 			parts: [
 				{
 					partNumber: "A1",
-					description: "D".repeat(PART_DESCRIPTION_MAX_LENGTH + 1),
+					description: "D".repeat(MOBILE_PART_DESCRIPTION_MAX_LENGTH + 1),
 				},
 			],
 		});

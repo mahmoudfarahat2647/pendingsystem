@@ -1,6 +1,5 @@
 import { toast } from "sonner";
 import { normalizeCompanyName } from "@/domain/company/company";
-import { PART_DESCRIPTION_MAX_LENGTH } from "@/domain/order/constants";
 import { BeastModeSchema } from "@/schemas/form.schema";
 import { useAppStore } from "@/store/useStore";
 import type { DuplicateCheckResult, PartEntry, PendingRow } from "@/types";
@@ -39,9 +38,6 @@ export function useOrderSubmit(props: UseOrderSubmitProps) {
 
 	const handleLocalSubmit = async () => {
 		const isBeastMode = props.validationMode === "beast";
-		const hasOverlongDescription = props.parts.some(
-			(p) => p.description.trim().length > PART_DESCRIPTION_MAX_LENGTH,
-		);
 
 		if (isBeastMode) {
 			const result = BeastModeSchema.safeParse(props.formData);
@@ -105,13 +101,6 @@ export function useOrderSubmit(props: UseOrderSubmitProps) {
 				);
 				return;
 			}
-
-			if (hasOverlongDescription) {
-				toast.error(
-					`Part description must be ${PART_DESCRIPTION_MAX_LENGTH} characters or fewer.`,
-				);
-				return;
-			}
 		} else {
 			// Draft Mode (Publish): permissive — save whatever data is entered.
 			// Only block on same-order duplicate part numbers (data integrity, not validation).
@@ -121,13 +110,6 @@ export function useOrderSubmit(props: UseOrderSubmitProps) {
 			if (hasSameOrderDup) {
 				toast.error(
 					"Duplicate part numbers in this order. Please remove duplicates.",
-				);
-				return;
-			}
-
-			if (hasOverlongDescription) {
-				toast.error(
-					`Part description must be ${PART_DESCRIPTION_MAX_LENGTH} characters or fewer.`,
 				);
 				return;
 			}

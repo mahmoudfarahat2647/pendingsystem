@@ -3,6 +3,7 @@ import {
 	buildOrderDocumentHtml,
 	formatPrintableDescription,
 	PARTS_PER_ORDER_PAGE,
+	PRINT_DESCRIPTION_MAX_LENGTH,
 	printOrderDocument,
 	ROWS_PER_ORDER_COLUMN,
 	resolvePartQuantity,
@@ -69,16 +70,46 @@ function createMockRow(
 }
 
 describe("formatPrintableDescription", () => {
-	it("trims leading and trailing whitespace", () => {
+	it("trims leading and trailing whitespace for descriptions within 25 characters", () => {
+		expect(PRINT_DESCRIPTION_MAX_LENGTH).toBe(25);
 		expect(formatPrintableDescription("   SAFETY BELT DRIVER LEFT   ")).toBe(
 			"SAFETY BELT DRIVER LEFT",
 		);
+		expect(formatPrintableDescription("D".repeat(25))).toBe("D".repeat(25));
 	});
 
 	it("collapses internal whitespace and newlines to single spaces", () => {
 		expect(
 			formatPrintableDescription("  فبرة   اعلى\n\tرفرف امامى   يمين  "),
 		).toBe("فبرة اعلى رفرف امامى يمين");
+	});
+
+	it("truncates descriptions exceeding 25 characters with a trailing ellipsis and strips trailing space before it", () => {
+		expect(formatPrintableDescription("D".repeat(26))).toBe(
+			`${"D".repeat(24)}…`,
+		);
+		// Char 24 is a space, so it should be trimmed before appending "…"
+		const withSpaceAt24 = `${"A".repeat(23)} BBBBB`;
+		expect(formatPrintableDescription(withSpaceAt24)).toBe(
+			`${"A".repeat(23)}…`,
+		);
+		expect(
+			Array.from(formatPrintableDescription("ماكينة زجاج باب امامى يمين أصلية"))
+				.length,
+		).toBeLessThanOrEqual(25);
+		expect(
+			formatPrintableDescription("ماكينة زجاج باب امامى يمين أصلية").endsWith(
+				"…",
+			),
+		).toBe(true);
+	});
+
+	it("handles multi-byte Unicode code points safely and guards maxLength <= 1", () => {
+		const withEmoji = `${"A".repeat(23)}🔧XYZ`;
+		const truncated = formatPrintableDescription(withEmoji, 25);
+		expect(truncated).toBe(`${"A".repeat(23)}🔧…`);
+		expect(formatPrintableDescription("ABCDEF", 1)).toBe("A");
+		expect(formatPrintableDescription("ABCDEF", 0)).toBe("");
 	});
 
 	it("falls back to '-' when value is blank, null, or undefined", () => {
@@ -301,9 +332,9 @@ describe("buildOrderDocumentHtml", () => {
 		expect(dashMatches).toHaveLength(2);
 	});
 
-	it("normalizes whitespace and preserves DOM order for long Arabic, English, and unbroken descriptions", () => {
+	it("truncates long Arabic, English, and unbroken descriptions with ellipsis on print without mutating stored rows", () => {
 		const arabicLong = "  باكتة   باب امامى شمال سفلية أصلية  ";
-		const unbrokenLong = `${"X".repeat(25)}&${"Y".repeat(24)}`;
+		const unbrokenLong = `${"X".repeat(23)}&${"Y".repeat(24)}`;
 		const rows = [
 			createMockRow("1", {
 				description: arabicLong,
@@ -319,12 +350,17 @@ describe("buildOrderDocumentHtml", () => {
 
 		const html = buildOrderDocumentHtml(rows, fixedDate);
 
-		expect(html).toContain("باكتة باب امامى شمال سفلية أصلية");
-		expect(html).not.toContain("باكتة   باب");
+		expect(html).toContain('<span class="part-desc" dir="auto"');
+		expect(html).toContain(formatPrintableDescription(arabicLong));
+		expect(html).not.toContain("باكتة باب امامى شمال سفلية أصلية");
+		// Stored rows must remain untouched
+		expect(rows[0]?.description).toBe(arabicLong);
+		expect(rows[1]?.description).toBe(unbrokenLong);
 
-		const escapedUnbroken = `${"X".repeat(25)}&amp;${"Y".repeat(24)}`;
+		// Truncation happens before HTML escaping, so '&' at index 23 escapes cleanly to '&amp;…'
+		const escapedTruncated = `${"X".repeat(23)}&amp;…`;
 		const item2QtyIdx = html.indexOf('<span class="part-qty">1</span>');
-		const item2DescIdx = html.indexOf(escapedUnbroken, item2QtyIdx);
+		const item2DescIdx = html.indexOf(escapedTruncated, item2QtyIdx);
 		const item2NumIdx = html.indexOf(
 			'<span class="part-num">PN-UNBROKEN-99</span>',
 			item2DescIdx,

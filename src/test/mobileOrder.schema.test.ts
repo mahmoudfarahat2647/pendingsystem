@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { PART_DESCRIPTION_MAX_LENGTH } from "@/domain/order/constants";
-import { MobileQuickOrderSchema } from "@/schemas/mobileOrder.schema";
+import {
+	MOBILE_PART_DESCRIPTION_MAX_LENGTH,
+	MobileQuickOrderSchema,
+} from "@/schemas/mobileOrder.schema";
 
 describe("MobileQuickOrderSchema", () => {
 	it("accepts a minimal payload with only company", () => {
@@ -68,8 +70,8 @@ describe("MobileQuickOrderSchema", () => {
 		expect(result.data?.parts).toHaveLength(0);
 	});
 
-	it("accepts and trims part descriptions up to PART_DESCRIPTION_MAX_LENGTH", () => {
-		const exactLimit = "D".repeat(PART_DESCRIPTION_MAX_LENGTH);
+	it("accepts and trims part descriptions up to MOBILE_PART_DESCRIPTION_MAX_LENGTH (500)", () => {
+		const exactLimit = "D".repeat(MOBILE_PART_DESCRIPTION_MAX_LENGTH);
 		const result = MobileQuickOrderSchema.safeParse({
 			company: "Zeekr",
 			parts: [{ partNumber: "P100", description: `  ${exactLimit}  ` }],
@@ -78,20 +80,20 @@ describe("MobileQuickOrderSchema", () => {
 		expect(result.data?.parts[0]?.description).toBe(exactLimit);
 	});
 
-	it("rejects part descriptions exceeding PART_DESCRIPTION_MAX_LENGTH", () => {
+	it("rejects part descriptions exceeding MOBILE_PART_DESCRIPTION_MAX_LENGTH (500)", () => {
 		const result = MobileQuickOrderSchema.safeParse({
 			company: "Zeekr",
 			parts: [
 				{
 					partNumber: "P100",
-					description: "D".repeat(PART_DESCRIPTION_MAX_LENGTH + 1),
+					description: "D".repeat(MOBILE_PART_DESCRIPTION_MAX_LENGTH + 1),
 				},
 			],
 		});
 		expect(result.success).toBe(false);
 		if (!result.success) {
 			expect(result.error.issues[0]?.message).toBe(
-				`Description must be ${PART_DESCRIPTION_MAX_LENGTH} characters or fewer`,
+				`Description must be ${MOBILE_PART_DESCRIPTION_MAX_LENGTH} characters or fewer`,
 			);
 		}
 	});
