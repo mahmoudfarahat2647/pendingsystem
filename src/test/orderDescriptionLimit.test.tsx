@@ -142,7 +142,7 @@ describe("PartsSection description length constraints", () => {
 		expect(input).not.toHaveAttribute("aria-invalid");
 	});
 
-	it("shows the counter at exact 40 characters and hides it at exact 39 characters", () => {
+	it("shows the counter at PART_DESCRIPTION_MAX_LENGTH - 10 and hides it at PART_DESCRIPTION_MAX_LENGTH - 11", () => {
 		const { rerender } = renderPartsSection({
 			parts: [
 				{
@@ -191,23 +191,28 @@ describe("PartsSection description length constraints", () => {
 		expect(counter).not.toHaveClass("text-amber-600");
 	});
 
-	it("displays trimmedDescLen and non-amber classes for a whitespace-padded 49-char legacy description", () => {
-		const paddedFortyNine = `   ${"D".repeat(49)}   `;
+	it("displays trimmedDescLen and non-amber classes for a whitespace-padded near-limit legacy description", () => {
+		const nearLimit = PART_DESCRIPTION_MAX_LENGTH - 1;
+		const paddedNearLimit = `   ${"D".repeat(nearLimit)}   `;
 		renderPartsSection({
 			parts: [
 				{
 					id: "part-1",
 					partNumber: "PN-100",
-					description: paddedFortyNine,
+					description: paddedNearLimit,
 					quantity: 1,
 				},
 			],
 		});
 
 		expect(
-			screen.queryByText(`55/${PART_DESCRIPTION_MAX_LENGTH}`),
+			screen.queryByText(
+				`${paddedNearLimit.length}/${PART_DESCRIPTION_MAX_LENGTH}`,
+			),
 		).not.toBeInTheDocument();
-		const counter = screen.getByText(`49/${PART_DESCRIPTION_MAX_LENGTH}`);
+		const counter = screen.getByText(
+			`${nearLimit}/${PART_DESCRIPTION_MAX_LENGTH}`,
+		);
 		expect(counter).toBeInTheDocument();
 		expect(counter).toHaveClass("text-slate-500", "dark:text-slate-400");
 		expect(counter).not.toHaveClass("text-amber-600");
@@ -241,7 +246,7 @@ describe("PartsSection description length constraints", () => {
 		).toBeInTheDocument();
 	});
 
-	it("hides Apply existing name when mismatch warning value exceeds PART_DESCRIPTION_MAX_LENGTH and trims when applying <=50-char values", async () => {
+	it("hides Apply existing name when mismatch warning value exceeds PART_DESCRIPTION_MAX_LENGTH and trims when applying valid values", async () => {
 		const user = userEvent.setup();
 		const onPartChange = vi.fn();
 		const overLimitWarning = "X".repeat(PART_DESCRIPTION_MAX_LENGTH + 1);
@@ -291,7 +296,7 @@ describe("PartsSection description length constraints", () => {
 		);
 	});
 
-	it("imports <=50-char descriptions via bulk import with toast.success and no toast.warning", async () => {
+	it("imports <=PART_DESCRIPTION_MAX_LENGTH descriptions via bulk import with toast.success and no toast.warning", async () => {
 		const user = userEvent.setup();
 		const onBulkImport = vi.fn<(parts: PartEntry[]) => void>();
 		const { container } = renderPartsSection({ onBulkImport });
@@ -308,9 +313,9 @@ describe("PartsSection description length constraints", () => {
 		const textarea = screen.getByPlaceholderText(
 			"Paste your part list here...",
 		);
-		const exactFifty = "B".repeat(PART_DESCRIPTION_MAX_LENGTH);
+		const exactLimit = "B".repeat(PART_DESCRIPTION_MAX_LENGTH);
 		await user.clear(textarea);
-		await user.type(textarea, `PN-101\tFront Brake Pad\nPN-102\t${exactFifty}`);
+		await user.type(textarea, `PN-101\tFront Brake Pad\nPN-102\t${exactLimit}`);
 
 		await user.click(
 			screen.getByRole("button", { name: /import parsed data/i }),
@@ -320,7 +325,7 @@ describe("PartsSection description length constraints", () => {
 		const imported = onBulkImport.mock.calls[0]?.[0];
 		expect(imported).toHaveLength(2);
 		expect(imported?.[0]?.description).toBe("Front Brake Pad");
-		expect(imported?.[1]?.description).toBe(exactFifty);
+		expect(imported?.[1]?.description).toBe(exactLimit);
 		expect(mocks.toastSuccess).toHaveBeenCalledWith("2 parts imported");
 		expect(mocks.toastWarning).not.toHaveBeenCalled();
 	});
@@ -342,7 +347,7 @@ describe("PartsSection description length constraints", () => {
 		const textarea = screen.getByPlaceholderText(
 			"Paste your part list here...",
 		);
-		const overlongText = `${"A".repeat(30)}    ${"B".repeat(25)}`;
+		const overlongText = `${"A".repeat(15)}    ${"B".repeat(15)}`;
 		await user.clear(textarea);
 		await user.type(textarea, `PN-999\t${overlongText}`);
 
@@ -354,7 +359,7 @@ describe("PartsSection description length constraints", () => {
 		const imported = onBulkImport.mock.calls[0]?.[0];
 		expect(imported).toHaveLength(1);
 		expect(imported?.[0]?.description).toBe(
-			`${"A".repeat(30)} ${"B".repeat(25)}`,
+			`${"A".repeat(15)} ${"B".repeat(15)}`,
 		);
 		expect(mocks.toastWarning).toHaveBeenCalledWith(
 			`1 parts imported. 1 description(s) exceed ${PART_DESCRIPTION_MAX_LENGTH} characters — please shorten before saving.`,
@@ -365,6 +370,7 @@ describe("PartsSection description length constraints", () => {
 
 describe("buildInitialParts description normalization", () => {
 	it("trims whitespace around row descriptions when building edit-mode parts", () => {
+		const nearLimit = PART_DESCRIPTION_MAX_LENGTH - 1;
 		const rows: PendingRow[] = [
 			{
 				id: "row-1",
@@ -385,7 +391,7 @@ describe("buildInitialParts description normalization", () => {
 				endWarranty: "",
 				remainTime: "",
 				partNumber: "PN-100",
-				description: `   ${"D".repeat(49)}   `,
+				description: `   ${"D".repeat(nearLimit)}   `,
 				quantity: 2,
 				vin: "VF1TESTVIN0000001",
 				stage: "orders",
@@ -394,8 +400,8 @@ describe("buildInitialParts description normalization", () => {
 
 		const parts = buildInitialParts(rows);
 		expect(parts).toHaveLength(1);
-		expect(parts[0]?.description).toBe("D".repeat(49));
-		expect(parts[0]?.description).toHaveLength(49);
+		expect(parts[0]?.description).toBe("D".repeat(nearLimit));
+		expect(parts[0]?.description).toHaveLength(nearLimit);
 	});
 });
 
@@ -491,7 +497,7 @@ describe("useOrderSubmit description length enforcement", () => {
 		expect(onSubmit).not.toHaveBeenCalled();
 	});
 
-	it("accepts a 50-char description with surrounding whitespace and trims it before onSubmit", async () => {
+	it("accepts a description at PART_DESCRIPTION_MAX_LENGTH with surrounding whitespace and trims it before onSubmit", async () => {
 		const exactLimit = "D".repeat(PART_DESCRIPTION_MAX_LENGTH);
 		const { result, onSubmit } = setupSubmitHook("beast", [
 			{
@@ -510,7 +516,7 @@ describe("useOrderSubmit description length enforcement", () => {
 		expect(submittedParts?.[0]?.description).toBe(exactLimit);
 	});
 
-	it("does not deadlock Beast Mode submission when checkDescriptionConflict ignores a legacy >50-char row", async () => {
+	it("does not deadlock Beast Mode submission when checkDescriptionConflict ignores a legacy over-limit row", async () => {
 		mocks.ordersMainRows = [
 			{
 				id: "legacy-row-1",

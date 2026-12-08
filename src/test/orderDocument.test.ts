@@ -4,6 +4,7 @@ import {
 	formatPrintableDescription,
 	PARTS_PER_ORDER_PAGE,
 	printOrderDocument,
+	ROWS_PER_ORDER_COLUMN,
 	resolvePartQuantity,
 } from "@/lib/printing/orderDocument";
 import type { PendingRow } from "@/types";
@@ -219,6 +220,8 @@ describe("buildOrderDocumentHtml", () => {
 		const infoRowRule = html.match(/\.info-row\s*\{[^}]*\}/)?.[0] ?? "";
 		const sectionHeaderRule =
 			html.match(/\.section-header\s*\{[^}]*\}/)?.[0] ?? "";
+		const partsContainerRule =
+			html.match(/\.parts-container\s*\{[^}]*\}/)?.[0] ?? "";
 		const partItemRule = html.match(/\.part-item\s*\{[^}]*\}/)?.[0] ?? "";
 		const qtyRule = html.match(/\.part-qty\s*\{[^}]*\}/)?.[0] ?? "";
 		const qtyMultiRule = html.match(/\.part-qty-multi\s*\{[^}]*\}/)?.[0] ?? "";
@@ -230,6 +233,12 @@ describe("buildOrderDocumentHtml", () => {
 		const noteLineRule = html.match(/\.note-line\s*\{[^}]*\}/)?.[0] ?? "";
 		const signaturesRule = html.match(/\.signatures\s*\{[^}]*\}/)?.[0] ?? "";
 
+		expect(ROWS_PER_ORDER_COLUMN).toBe(9);
+		expect(PARTS_PER_ORDER_PAGE).toBe(18);
+		expect(partsContainerRule).toContain(
+			`grid-template-rows: repeat(${ROWS_PER_ORDER_COLUMN}, auto);`,
+		);
+		expect(partsContainerRule).toContain("grid-auto-flow: column;");
 		expect(bodyRule).toContain("line-height: 1.35;");
 		expect(pageRule).toContain("padding: 22px 36px 10mm 36px;");
 		expect(mainTitleRule).toContain("line-height: 1.3;");

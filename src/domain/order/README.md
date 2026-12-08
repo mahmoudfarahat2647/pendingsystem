@@ -10,6 +10,7 @@ Core pure TypeScript domain rules for automotive parts orders (`src/domain/order
 - `[constants.ts:VIN_MIN_LENGTH]` - Minimum VIN length (`5`).
 - `[constants.ts:VIN_STANDARD_LENGTH]` - Standard full VIN length (`17`).
 - `[constants.ts:DUPLICATE_CHECK_VIN_MIN_LENGTH]` - Minimum VIN length for duplicate checks (`6`).
+- `[constants.ts:PART_DESCRIPTION_MAX_LENGTH]` - Maximum allowed part description length (`25`).
 - `[mileage.ts:normalizeMileage]` - Strips commas and whitespace from mileage inputs for form state.
 - `[mileage.ts:normalizeMileageAsNumber]` - Parses normalized mileage to non-negative integer (`0` for empty, `NaN` for non-digit strings).
 - `[orderStage.ts:ORDER_STAGE_VALUES]` - Tuple of valid stage keys (`"orders"`, `"main"`, `"call"`, `"booking"`, `"archive"`, `"freeze"`).
