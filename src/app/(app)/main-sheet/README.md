@@ -17,7 +17,7 @@ Authenticated App Router route for managing committed inventory lines on the Mai
 - `[useMainSheetPageActions.ts:useMainSheetPageActions]` — `handleUpdatePartStatus` evaluates each unique VIN with `getVinAutoMoveIds` (checking `effectiveRows` and `freezeRows`) and, when triggered, awaits `requestCallRelease({ rows: vinRows, automatic: true })` before queuing `moveRows` (`destinationStage: "call"`, `guardFrozenVins: true`).
 
 ## Side Effects
-- `[page.tsx:MainSheetPage]` — Subscribes to `useOrdersQuery("main")`, `useOrdersQuery("freeze")`, and `useDraftSession("main")`; triggers `checkNotifications()` on `rowData` changes; runs a 1-second `setInterval` while unlocked (logging failures with `logger.error` and showing an auto-lock `toast.info`); exports CSV via `gridApi?.exportDataAsCsv()`, prints reservation labels via `printReservationLabels`, and toggles scroll direction on `onContextMenu`.
+- `[page.tsx:MainSheetPage]` — Subscribes to `useOrdersQuery("main")`, `useOrdersQuery("freeze")`, and `useDraftSession("main")`; triggers `checkNotifications()` on `rowData` changes; runs a 1-second `setInterval` while unlocked (logging failures with `logger.error` and showing an auto-lock `toast.info`); exports CSV via `gridApi?.exportDataAsCsv()`, prints order documents via `filterPrintableRows` and `printOrderDocument`, prints reservation labels via `printReservationLabels`, and toggles scroll direction on `onContextMenu`.
 - `[useMainSheetPageActions.ts:useMainSheetPageActions]` — Awaits `requestCallRelease`, queues `patchRow`, `moveRows`, `deleteRows`, and transition builder commands via `applyCommand`, clears `selectedRows`, and emits `sonner` toasts.
 
 ## Verification

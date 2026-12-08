@@ -26,14 +26,17 @@ import { getMainSheetColumns } from "@/components/shared/GridConfig";
 import { InfoLabel } from "@/components/shared/InfoLabel";
 import { ReorderReasonDialog } from "@/components/shared/ReorderReasonDialog";
 import { Card, CardContent } from "@/components/ui/card";
-import { filterReservedRows } from "@/domain/order/orderWorkflow";
+import {
+	filterPrintableRows,
+	filterReservedRows,
+} from "@/domain/order/orderWorkflow";
 import { useOrdersQuery } from "@/hooks/queries/useOrdersQuery";
 import { useDraftSession } from "@/hooks/useDraftSession";
 import { useRowModals } from "@/hooks/useRowModals";
 import { useSelectAllByVin } from "@/hooks/useSelectAllByVin";
 import { useSelectedRowsSync } from "@/hooks/useSelectedRowsSync";
 import { useT } from "@/hooks/useT";
-import { printReservationLabels } from "@/lib/printing/reservationLabels";
+import { printOrderDocument, printReservationLabels } from "@/lib/printing";
 import { useAppStore } from "@/store/useStore";
 import type { PendingRow } from "@/types";
 import { useMainSheetModals } from "./useMainSheetModals";
@@ -246,6 +249,14 @@ export default function MainSheetPage() {
 							onDelete={openDeleteConfirm}
 							onExtract={() => gridApi?.exportDataAsCsv()}
 							onFilterToggle={() => setShowFilters(!showFilters)}
+							onPrint={() => {
+								const printableRows = filterPrintableRows(
+									selectedRows,
+									partStatuses,
+								);
+								if (printableRows.length === 0) return;
+								printOrderDocument(printableRows);
+							}}
 							onReserve={() => {
 								const reservedRows = filterReservedRows(
 									selectedRows,
