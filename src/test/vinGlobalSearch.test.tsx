@@ -32,7 +32,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/lib/exportUtils", () => ({
-	exportAllSystemDataCSV: vi.fn(),
+	exportAllSystemDataXLSX: vi.fn(),
 	exportToLogisticsXLSX: vi.fn(),
 	fetchAllRowsForExport: vi.fn(),
 }));

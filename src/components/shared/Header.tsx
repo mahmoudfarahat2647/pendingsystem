@@ -29,7 +29,7 @@ import { useReleaseFollowUpMaintenance } from "@/hooks/useReleaseFollowUpMainten
 import { useWarrantyExpiryMaintenance } from "@/hooks/useWarrantyExpiryMaintenance";
 import { SEARCH_DEBOUNCE_MS } from "@/lib/constants";
 import {
-	exportAllSystemDataCSV,
+	exportAllSystemDataXLSX,
 	fetchAllRowsForExport,
 } from "@/lib/exportUtils";
 import { logger } from "@/lib/logger";
@@ -296,19 +296,19 @@ export const Header = React.memo(function Header() {
 				return;
 			}
 
-			const exported = exportAllSystemDataCSV(mappedData, company);
+			const exported = await exportAllSystemDataXLSX(mappedData, company);
 			if (!exported) {
 				toast.warning("No records found for this company", {
 					id: toastId,
 				});
 				return;
 			}
-			toast.success(`${company} CSV exported successfully`, {
+			toast.success(`${company} XLSX exported successfully`, {
 				id: toastId,
 			});
 		} catch (error) {
 			logger.error("Export failed:", error);
-			toast.error(`Failed to export ${company} CSV`, { id: toastId });
+			toast.error(`Failed to export ${company} XLSX`, { id: toastId });
 		} finally {
 			setIsExporting(false);
 		}
@@ -525,7 +525,7 @@ export const Header = React.memo(function Header() {
 							suppressHydrationWarning
 							onClick={() => setIsExportMenuOpen(!isExportMenuOpen)}
 							disabled={isExporting}
-							aria-label="Export CSV"
+							aria-label="Export XLSX"
 							className={cn(
 								headerIconButtonClass(isExportMenuOpen),
 								isExporting && "opacity-50 cursor-not-allowed",
@@ -546,7 +546,7 @@ export const Header = React.memo(function Header() {
 									>
 										<span>Export {company} Data</span>
 										<span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/5 text-gray-600 dark:text-gray-400">
-											CSV
+											XLSX
 										</span>
 									</button>
 								))}

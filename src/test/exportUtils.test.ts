@@ -1,55 +1,72 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as XLSX from "xlsx";
 import { ORDER_STAGES } from "../lib/constants";
 import {
-	exportAllSystemDataCSV,
+	exportAllSystemDataXLSX,
 	fetchAllRowsForExport,
-	sanitizeCsvField,
 } from "../lib/exportUtils";
 import type { PendingRow } from "../types";
 
-describe("exportUtils", () => {
-	const OriginalBlob = global.Blob;
-	let lastCsvContent = "";
+vi.mock("xlsx", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("xlsx")>();
+	return { ...actual, writeFile: vi.fn() };
+});
 
-	beforeEach(() => {
-		vi.restoreAllMocks();
-		lastCsvContent = "";
+const TRUNCATION_MARKER = "… [truncated]";
 
-		// Replace Blob with a subclass that captures CSV content
-		global.Blob = class CaptureBlob extends OriginalBlob {
-			constructor(parts?: BlobPart[], options?: BlobPropertyBag) {
-				super(parts, options);
-				lastCsvContent = parts && parts.length > 0 ? String(parts[0]) : "";
-			}
-		};
+const EXPECTED_HEADERS = [
+	"source",
+	"trackingId",
+	"vin",
+	"company",
+	"customerName",
+	"mobile",
+	"model",
+	"cntrRdg",
+	"partNumber",
+	"description",
+	"status",
+	"rDate",
+	"requester",
+	"acceptedBy",
+	"sabNumber",
+	"repairSystem",
+	"startWarranty",
+	"endWarranty",
+	"remainTime",
+	"bookingDate",
+	"bookingStatus",
+	"noteHistory",
+	"reminderText",
+	"archiveReason",
+	"archivedAt",
+	"freezeReason",
+	"frozenAt",
+];
 
-		// Mock browser environment for CSV export
-		global.URL.createObjectURL = vi.fn().mockReturnValue("blob:mock-url");
-
-		// Setup mock link element with click spy
-		const mockClick = vi.fn();
-		const mockLink = {
-			setAttribute: vi.fn(),
-			style: { visibility: "" },
-			click: mockClick,
-		} as unknown as HTMLAnchorElement;
-
-		const originalCreateElement = document.createElement.bind(document);
-		vi.spyOn(document, "createElement").mockImplementation((tagName) => {
-			if (tagName === "a") return mockLink;
-			return originalCreateElement(tagName);
-		});
-
-		vi.spyOn(document.body, "appendChild").mockImplementation(
-			() => null as unknown as Node,
-		);
-		vi.spyOn(document.body, "removeChild").mockImplementation(
-			() => null as unknown as Node,
-		);
+const lastWrite = () => {
+	const calls = vi.mocked(XLSX.writeFile).mock.calls;
+	const [workbook, filename] = calls[calls.length - 1];
+	const sheet = workbook.Sheets[workbook.SheetNames[0]];
+	const aoa = XLSX.utils.sheet_to_json<string[]>(sheet, {
+		header: 1,
+		blankrows: false,
+		defval: "",
 	});
+	const [headers, ...rows] = aoa;
+	return { workbook, filename, sheet, headers, rows };
+};
 
-	afterEach(() => {
-		global.Blob = OriginalBlob;
+const cell = (
+	rows: string[][],
+	headers: string[],
+	rowIndex: number,
+	header: string,
+) => rows[rowIndex][headers.indexOf(header)];
+
+describe("exportUtils", () => {
+	beforeEach(() => {
+		vi.mocked(XLSX.writeFile).mockClear();
 	});
 
 	const mockData: PendingRow[] = [
@@ -127,20 +144,29 @@ describe("exportUtils", () => {
 		},
 	];
 
-	it("should export only Renault rows when Renault is selected", () => {
-		exportAllSystemDataCSV(mockData, "Renault");
-
-		// biome-ignore lint/suspicious/noExplicitAny: Test mock access
-		const mockLink = (document.createElement as any).mock.results[0].value;
-		expect(mockLink.setAttribute).toHaveBeenCalledWith(
-			"download",
-			expect.stringMatching(/^renault_system_all_data_.*\.csv$/),
+	it("exports only Renault rows as an .xlsx file", async () => {
+		await expect(exportAllSystemDataXLSX(mockData, "Renault")).resolves.toBe(
+			true,
 		);
-		expect(mockLink.click).toHaveBeenCalledOnce();
 
-		expect(lastCsvContent).toContain("Alice");
-		expect(lastCsvContent).toContain("Charlie");
-		expect(lastCsvContent).not.toContain("Bob");
+		const { filename, workbook, headers, rows } = lastWrite();
+		expect(filename).toMatch(/^renault_system_all_data_.*\.xlsx$/);
+		expect(workbook.SheetNames).toEqual(["Renault"]);
+		const names = rows.map((r) =>
+			cell(rows, headers, rows.indexOf(r), "customerName"),
+		);
+		expect(names).toContain("Alice");
+		expect(names).toContain("Charlie");
+		expect(names).not.toContain("Bob");
+	});
+
+	it("exports only Zeekr rows as an .xlsx file", async () => {
+		await exportAllSystemDataXLSX(mockData, "Zeekr");
+
+		const { filename, headers, rows } = lastWrite();
+		expect(filename).toMatch(/^zeekr_system_all_data_.*\.xlsx$/);
+		expect(rows).toHaveLength(1);
+		expect(cell(rows, headers, 0, "customerName")).toBe("Bob");
 	});
 
 	it("loads every stage for a system export instead of relying on loaded grid cache", async () => {
@@ -155,193 +181,179 @@ describe("exportUtils", () => {
 		expect(rows.map((row) => row.stage)).toEqual(ORDER_STAGES);
 	});
 
-	it("should export only Zeekr rows when Zeekr is selected", () => {
-		exportAllSystemDataCSV(mockData, "Zeekr");
+	it("returns false and writes nothing if the filter yields zero rows", async () => {
+		await expect(exportAllSystemDataXLSX([], "Renault")).resolves.toBe(false);
+		expect(XLSX.writeFile).not.toHaveBeenCalled();
+	});
 
-		// biome-ignore lint/suspicious/noExplicitAny: Test mock access
-		const mockLink = (document.createElement as any).mock.results[0].value;
-		expect(mockLink.setAttribute).toHaveBeenCalledWith(
-			"download",
-			expect.stringMatching(/^zeekr_system_all_data_.*\.csv$/),
+	it("writes the exact header row in order with no extra columns", async () => {
+		await exportAllSystemDataXLSX([mockData[0]], "Renault");
+
+		expect(lastWrite().headers).toEqual(EXPECTED_HEADERS);
+	});
+
+	it("labels freeze rows as FREEZE", async () => {
+		await exportAllSystemDataXLSX(
+			[{ ...mockData[0], id: "f", stage: "freeze", customerName: "Frozen" }],
+			"Renault",
 		);
-		expect(mockLink.click).toHaveBeenCalledOnce();
 
-		expect(lastCsvContent).toContain("Bob");
-		expect(lastCsvContent).not.toContain("Alice");
-		expect(lastCsvContent).not.toContain("Charlie");
+		const { headers, rows } = lastWrite();
+		expect(cell(rows, headers, 0, "source")).toBe("FREEZE");
+		expect(cell(rows, headers, 0, "customerName")).toBe("Frozen");
 	});
 
-	it("should exit early and not export if filter yields zero rows", () => {
-		exportAllSystemDataCSV([], "Renault");
-		expect(document.createElement).not.toHaveBeenCalled();
+	it("labels archive rows as Archive and keeps archive fields", async () => {
+		await exportAllSystemDataXLSX(
+			[
+				{
+					...mockData[0],
+					id: "a",
+					stage: "archive",
+					archiveReason: "Completed repair",
+					archivedAt: "2026-09-01",
+				},
+			],
+			"Renault",
+		);
+
+		const { headers, rows } = lastWrite();
+		expect(cell(rows, headers, 0, "source")).toBe("Archive");
+		expect(cell(rows, headers, 0, "archiveReason")).toBe("Completed repair");
+		expect(cell(rows, headers, 0, "archivedAt")).toBe("2026-09-01");
 	});
 
-	it("should include freeze rows labelled as 'FREEZE' in export output", () => {
-		const freezeRow: PendingRow = {
+	it("populates freezeReason and frozenAt from direct properties or metadata", async () => {
+		const direct = {
 			...mockData[0],
-			id: "freeze-1",
+			id: "d",
 			stage: "freeze",
-			customerName: "FrozenCustomer",
-		};
-		exportAllSystemDataCSV([freezeRow], "Renault");
-
-		expect(lastCsvContent).toContain('"FREEZE"');
-		expect(lastCsvContent).toContain('"FrozenCustomer"');
-	});
-
-	it("should label archive rows as 'Archive' in export output", () => {
-		const archiveRow: PendingRow = {
-			...mockData[0],
-			id: "archive-1",
-			stage: "archive",
-			customerName: "ArchiveCustomer",
-			archiveReason: "Completed repair",
-			archivedAt: "2026-09-01",
-		};
-		exportAllSystemDataCSV([archiveRow], "Renault");
-
-		expect(lastCsvContent).toContain('"Archive"');
-		expect(lastCsvContent).toContain('"ArchiveCustomer"');
-		expect(lastCsvContent).toContain('"Completed repair"');
-		expect(lastCsvContent).toContain('"2026-09-01"');
-	});
-
-	it("should include archiveReason, archivedAt, freezeReason, and frozenAt in headers", () => {
-		exportAllSystemDataCSV([mockData[0]], "Renault");
-
-		const headerLine = lastCsvContent.split("\n")[0];
-		expect(headerLine).toContain("archiveReason");
-		expect(headerLine).toContain("archivedAt");
-		expect(headerLine).toContain("freezeReason");
-		expect(headerLine).toContain("frozenAt");
-	});
-
-	it("should populate freezeReason and frozenAt from direct properties or metadata in CSV output", () => {
-		const rowWithDirectFreeze: PendingRow & {
-			freezeReason?: string;
-			frozenAt?: string;
-		} = {
-			...mockData[0],
-			id: "freeze-direct",
-			stage: "freeze",
-			customerName: "DirectFreezeUser",
 			freezeReason: "Awaiting customer approval",
 			frozenAt: "2026-09-14T10:00:00Z",
-		};
+		} as PendingRow;
+		await exportAllSystemDataXLSX([direct], "Renault");
+		let w = lastWrite();
+		expect(cell(w.rows, w.headers, 0, "freezeReason")).toBe(
+			"Awaiting customer approval",
+		);
+		expect(cell(w.rows, w.headers, 0, "frozenAt")).toBe("2026-09-14T10:00:00Z");
 
-		exportAllSystemDataCSV([rowWithDirectFreeze], "Renault");
-		expect(lastCsvContent).toContain('"Awaiting customer approval"');
-		expect(lastCsvContent).toContain('"2026-09-14T10:00:00Z"');
-
-		const rowWithMetaFreeze: PendingRow & {
-			metadata?: { freezeReason?: string; frozenAt?: string };
-		} = {
+		const meta = {
 			...mockData[0],
-			id: "freeze-meta",
+			id: "m",
 			stage: "freeze",
-			customerName: "MetaFreezeUser",
-			metadata: {
-				freezeReason: "Parts on backorder",
-				frozenAt: "2026-09-12",
-			},
-		};
-
-		exportAllSystemDataCSV([rowWithMetaFreeze], "Renault");
-		expect(lastCsvContent).toContain('"Parts on backorder"');
-		expect(lastCsvContent).toContain('"2026-09-12"');
+			metadata: { freezeReason: "Parts on backorder", frozenAt: "2026-09-12" },
+		} as unknown as PendingRow;
+		await exportAllSystemDataXLSX([meta], "Renault");
+		w = lastWrite();
+		expect(cell(w.rows, w.headers, 0, "freezeReason")).toBe(
+			"Parts on backorder",
+		);
+		expect(cell(w.rows, w.headers, 0, "frozenAt")).toBe("2026-09-12");
 	});
 
-	describe("CSV formula injection (#252)", () => {
-		it("prefixes =, +, -, @ leading chars with a single quote", () => {
-			expect(sanitizeCsvField('=HYPERLINK("http://evil","click")')).toBe(
-				'\'=HYPERLINK("http://evil","click")',
-			);
-			expect(sanitizeCsvField("+2+3")).toBe("'+2+3");
-			expect(sanitizeCsvField("-2+3")).toBe("'-2+3");
-			expect(sanitizeCsvField("@malicious")).toBe("'@malicious");
-		});
+	it("preserves legitimate 0 and false values", async () => {
+		await exportAllSystemDataXLSX(
+			[
+				{
+					...mockData[0],
+					id: "z",
+					cntrRdg: 0,
+					model: false as unknown as string,
+				},
+			],
+			"Renault",
+		);
 
-		it("leaves normal text, numbers, and empty values untouched", () => {
-			expect(sanitizeCsvField("Brake pad")).toBe("Brake pad");
-			expect(sanitizeCsvField(" =not-leading")).toBe(" =not-leading");
-			expect(sanitizeCsvField("a=b")).toBe("a=b");
-			expect(sanitizeCsvField(42)).toBe("42");
-			expect(sanitizeCsvField(null)).toBe("");
-			expect(sanitizeCsvField(undefined)).toBe("");
-		});
+		const { headers, rows } = lastWrite();
+		expect(cell(rows, headers, 0, "cntrRdg")).toBe(0);
+		expect(cell(rows, headers, 0, "model")).toBe("false");
+	});
 
-		it("neutralizes formula payloads in exported CSV output", () => {
-			const maliciousRow: PendingRow = {
-				...mockData[0],
-				id: "formula-1",
-				customerName: '=HYPERLINK("http://evil","click")',
-				description: "+2+3",
-				partNumber: "-2+3",
-				requester: "@malicious",
-			};
-			exportAllSystemDataCSV([maliciousRow], "Renault");
+	it("stores formula-like text as a string cell, never a formula", async () => {
+		await exportAllSystemDataXLSX(
+			[
+				{
+					...mockData[0],
+					id: "x",
+					customerName: '=HYPERLINK("http://evil","click")',
+					description: "+2+3",
+				},
+			],
+			"Renault",
+		);
 
-			expect(lastCsvContent.startsWith("\uFEFF")).toBe(true);
-			expect(lastCsvContent).toContain("\"'=HYPERLINK");
-			expect(lastCsvContent).toContain('"\'+2+3"');
-			expect(lastCsvContent).toContain('"\'-2+3"');
-			expect(lastCsvContent).toContain('"\'@malicious"');
-			expect(lastCsvContent).not.toContain('"=HYPERLINK');
-		});
+		const { sheet, headers } = lastWrite();
+		const col = headers.indexOf("customerName");
+		const ref = XLSX.utils.encode_cell({ r: 1, c: col });
+		expect(sheet[ref].t).toBe("s");
+		expect(sheet[ref].f).toBeUndefined();
+		expect(sheet[ref].v).toBe('=HYPERLINK("http://evil","click")');
+	});
 
-		it("serializes objects via JSON.stringify like the backup writer", () => {
-			expect(sanitizeCsvField({ partNumber: "P1" })).toBe(
-				'{"partNumber":"P1"}',
-			);
-		});
+	it("keeps leading zeros as text", async () => {
+		await exportAllSystemDataXLSX(
+			[{ ...mockData[0], id: "l", mobile: "0123", vin: "00ABC" }],
+			"Renault",
+		);
 
-		it("preserves legitimate 0 and false values in CSV output", () => {
-			const falsyRow: PendingRow = {
-				...mockData[0],
-				id: "falsy-1",
-				customerName: "FalsyUser",
-				cntrRdg: 0,
-				model: false as unknown as string,
-			};
-			exportAllSystemDataCSV([falsyRow], "Renault");
+		const { sheet, headers } = lastWrite();
+		const ref = XLSX.utils.encode_cell({ r: 1, c: headers.indexOf("mobile") });
+		expect(sheet[ref].t).toBe("s");
+		expect(sheet[ref].v).toBe("0123");
+	});
 
-			const lines = lastCsvContent.replace(/^\uFEFF/, "").split("\n");
-			const headers = lines[0].split(",");
-			const rawFields = lines[1].split('","');
-			rawFields[0] = rawFields[0].replace(/^"/, "");
-			rawFields[rawFields.length - 1] = rawFields[rawFields.length - 1].replace(
-				/"$/,
-				"",
-			);
-			expect(rawFields[headers.indexOf("cntrRdg")]).toBe("0");
-			expect(rawFields[headers.indexOf("model")]).toBe("false");
-		});
+	it("round-trips Arabic and multi-line text in one cell", async () => {
+		const note = "مرحبا\r\nsecond line\rthird";
+		await exportAllSystemDataXLSX(
+			[{ ...mockData[0], id: "n", customerName: note }],
+			"Renault",
+		);
 
-		it("keeps bare carriage returns inside quoted fields without splitting rows", () => {
-			const crRow: PendingRow = {
-				...mockData[0],
-				id: "cr-1",
-				customerName: "a\rb",
-			};
-			exportAllSystemDataCSV([crRow], "Renault");
+		const { headers, rows } = lastWrite();
+		expect(rows).toHaveLength(1);
+		expect(cell(rows, headers, 0, "customerName")).toBe(note);
+	});
 
-			expect(lastCsvContent).toContain('"a\rb"');
-			expect(lastCsvContent.replace(/^\uFEFF/, "").split("\n")).toHaveLength(2);
-		});
+	it("writes mileage as a number cell and identifiers as text", async () => {
+		await exportAllSystemDataXLSX(
+			[{ ...mockData[0], id: "num", cntrRdg: 4500, mobile: "0100" }],
+			"Renault",
+		);
 
-		it("does not add a quote prefix to normal exported text", () => {
-			const normalRow: PendingRow = {
-				...mockData[0],
-				id: "normal-1",
-				customerName: "Alice",
-				description: "Brake pad",
-			};
-			exportAllSystemDataCSV([normalRow], "Renault");
+		const { sheet, headers } = lastWrite();
+		const at = (header: string) =>
+			sheet[XLSX.utils.encode_cell({ r: 1, c: headers.indexOf(header) })];
+		expect(at("cntrRdg").t).toBe("n");
+		expect(at("cntrRdg").v).toBe(4500);
+		expect(at("mobile").t).toBe("s");
+		expect(at("mobile").v).toBe("0100");
+	});
 
-			expect(lastCsvContent).toContain('"Alice"');
-			expect(lastCsvContent).toContain('"Brake pad"');
-			expect(lastCsvContent).not.toContain("'Alice");
-			expect(lastCsvContent).not.toContain("'Brake pad");
-		});
+	it("truncates values over Excel's 32,767-character cell limit with a marker", async () => {
+		await exportAllSystemDataXLSX(
+			[{ ...mockData[0], id: "big", description: "x".repeat(40000) }],
+			"Renault",
+		);
+
+		const { headers, rows } = lastWrite();
+		const value = cell(rows, headers, 0, "description");
+		expect(value).toHaveLength(32767);
+		expect(value.endsWith(TRUNCATION_MARKER)).toBe(true);
+	});
+
+	it("never keeps half of a surrogate pair at the truncation point", async () => {
+		const keep = 32767 - TRUNCATION_MARKER.length;
+		// The emoji's high surrogate lands on the last kept code unit.
+		const text = `${"x".repeat(keep - 1)}\u{1F697}${"y".repeat(100)}`;
+		await exportAllSystemDataXLSX(
+			[{ ...mockData[0], id: "emoji", description: text }],
+			"Renault",
+		);
+
+		const { headers, rows } = lastWrite();
+		expect(cell(rows, headers, 0, "description")).toBe(
+			`${"x".repeat(keep - 1)}${TRUNCATION_MARKER}`,
+		);
 	});
 });
