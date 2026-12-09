@@ -403,7 +403,7 @@ describe("callGroupGridAdapter sorting, filtering, and CSV isolation", () => {
 		const exportDataAsCsv = vi.fn();
 		exportCallListCsvWithoutGroups({
 			exportDataAsCsv,
-			getSelectedNodes: () => [],
+			forEachNodeAfterFilter: () => undefined,
 		} as never);
 		const shouldSkip = exportDataAsCsv.mock.calls[0][0]
 			.shouldRowBeSkipped as (p: {

@@ -515,15 +515,21 @@ export const useSearchResultsActions = ({
 	);
 
 	const handleExtract = useCallback(() => {
-		let rows = filteredResults;
-		if (selectedRows.length > 0) {
-			rows = selectedRows;
-		} else if (gridApi) {
+		let rows = selectedRows.length > 0 ? selectedRows : filteredResults;
+		if (gridApi) {
+			// Walk the grid so rows follow its filters and sort order.
 			const displayed: PendingRow[] = [];
+			const displayedSelected: PendingRow[] = [];
 			gridApi.forEachNodeAfterFilterAndSort((node) => {
-				if (!node.group && node.data) displayed.push(node.data);
+				if (node.group || !node.data) return;
+				displayed.push(node.data);
+				if (node.isSelected()) displayedSelected.push(node.data);
 			});
-			rows = displayed;
+			rows = displayedSelected.length > 0 ? displayedSelected : displayed;
+		}
+		if (rows.length === 0) {
+			toast.warning("Nothing to export");
+			return;
 		}
 		exportToLogisticsXLSX(rows).catch(() => {
 			toast.error("Export failed");

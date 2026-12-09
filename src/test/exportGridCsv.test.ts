@@ -6,7 +6,12 @@ const makeApi = (selectedCount: number) => {
 	const exportDataAsCsv = vi.fn();
 	const api = {
 		exportDataAsCsv,
-		getSelectedNodes: () => new Array(selectedCount).fill({}),
+		forEachNodeAfterFilter: (cb: (n: unknown) => void) => {
+			for (let i = 0; i < selectedCount; i += 1) {
+				cb({ group: false, isSelected: () => true });
+			}
+			cb({ group: false, isSelected: () => false });
+		},
 	} as unknown as GridApi;
 	return { api, exportDataAsCsv };
 };
@@ -28,6 +33,20 @@ describe("exportGridCsv", () => {
 			exportedRows: "filteredAndSorted",
 			onlySelected: true,
 		});
+	});
+
+	it("ignores selected rows that a filter hides", () => {
+		const exportDataAsCsv = vi.fn();
+		const api = {
+			exportDataAsCsv,
+			// getSelectedNodes would report 2, but none are in the filtered set.
+			getSelectedNodes: () => [{}, {}],
+			forEachNodeAfterFilter: (cb: (n: unknown) => void) => {
+				cb({ group: false, isSelected: () => false });
+			},
+		} as unknown as GridApi;
+		exportGridCsv(api);
+		expect(exportDataAsCsv.mock.calls[0][0].onlySelected).toBe(false);
 	});
 
 	it("passes extra params through", () => {

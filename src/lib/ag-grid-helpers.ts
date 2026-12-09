@@ -109,17 +109,24 @@ export function trySelectRowsByVin(
 }
 
 /**
- * Context-aware CSV export: selected rows when any are selected, otherwise every
- * row that passes the grid's active filters (in the current sort order).
+ * Context-aware CSV export: the selected rows that are currently visible when any
+ * are, otherwise every row that passes the grid's active filters (in the current
+ * sort order). Selected rows hidden by a filter are not counted, so a selection
+ * that is entirely filtered out falls back to the visible rows instead of
+ * producing an empty file.
  */
 export function exportGridCsv<T>(
 	api: GridApi<T> | null,
 	params: CsvExportParams = {},
 ): void {
 	if (!api) return;
+	let visibleSelected = 0;
+	api.forEachNodeAfterFilter((node) => {
+		if (!node.group && node.isSelected()) visibleSelected += 1;
+	});
 	api.exportDataAsCsv({
 		...params,
 		exportedRows: "filteredAndSorted",
-		onlySelected: api.getSelectedNodes().length > 0,
+		onlySelected: visibleSelected > 0,
 	});
 }
