@@ -445,5 +445,5 @@ try {
 }
 
 // CSV sanitizing/generation lives in ./csvUtils.mjs (side-effect-free; behavioral
-// tests in src/test/generateBackupCsvInjection.test.ts) and mirrors
-// `sanitizeCsvField` in src/lib/exportUtils.ts (scripts can't import TS; keep the two in sync).
+// tests in src/test/generateBackupCsvInjection.test.ts). It is the only CSV
+// sanitizer: the header export moved to XLSX in #394.

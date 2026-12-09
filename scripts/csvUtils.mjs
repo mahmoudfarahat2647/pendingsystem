@@ -1,7 +1,8 @@
 // Side-effect-free CSV helpers for the backup path (issue #252).
 // Imported by scripts/generate-backup.mjs (which cannot be imported in tests
-// due to top-level Supabase/SMTP side effects). Mirrors `sanitizeCsvField`
-// in src/lib/exportUtils.ts (scripts cannot import TS; keep the two in sync).
+// due to top-level Supabase/SMTP side effects). This is the only CSV
+// sanitizer: the header export moved to XLSX in #394, whose text cells
+// cannot execute formulas.
 
 /**
  * CSV formula-injection sanitizer (issue #252).

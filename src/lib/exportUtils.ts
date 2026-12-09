@@ -55,14 +55,33 @@ const exportToXLSX = async (
 
 // Excel rejects a workbook whose cell holds more than this many characters.
 const MAX_XLSX_CELL_LENGTH = 32767;
+const TRUNCATION_MARKER = "… [truncated]";
 
-const toXlsxCell = (value: unknown): string => {
+// Columns written as numeric cells so Excel can sum/sort them. Every other
+// column stays text so identifiers (mobile, VIN, part numbers) keep leading zeros.
+const NUMERIC_XLSX_COLUMNS = new Set(["cntrRdg"]);
+
+const truncateForXlsx = (text: string): string => {
+	if (text.length <= MAX_XLSX_CELL_LENGTH) return text;
+	let end = MAX_XLSX_CELL_LENGTH - TRUNCATION_MARKER.length;
+	const lastKept = text.charCodeAt(end - 1);
+	// Never keep half of a surrogate pair (e.g. an emoji) at the cut point.
+	if (lastKept >= 0xd800 && lastKept <= 0xdbff) end -= 1;
+	return `${text.slice(0, end)}${TRUNCATION_MARKER}`;
+};
+
+const toXlsxCell = (value: unknown, header: string): string | number => {
 	if (value === null || value === undefined) return "";
+	if (
+		NUMERIC_XLSX_COLUMNS.has(header) &&
+		typeof value === "number" &&
+		Number.isFinite(value)
+	) {
+		return value;
+	}
 	const text =
 		typeof value === "object" ? JSON.stringify(value) : String(value);
-	return text.length > MAX_XLSX_CELL_LENGTH
-		? text.slice(0, MAX_XLSX_CELL_LENGTH)
-		: text;
+	return truncateForXlsx(text);
 };
 
 /**
@@ -163,7 +182,7 @@ export const exportAllSystemDataXLSX = async (
 	const sheetRows = allData.map((item) => {
 		const record = item as Record<string, unknown>;
 		return Object.fromEntries(
-			headers.map((header) => [header, toXlsxCell(record[header])]),
+			headers.map((header) => [header, toXlsxCell(record[header], header)]),
 		);
 	});
 

@@ -12,6 +12,8 @@ vi.mock("xlsx", async (importOriginal) => {
 	return { ...actual, writeFile: vi.fn() };
 });
 
+const TRUNCATION_MARKER = "… [truncated]";
+
 const EXPECTED_HEADERS = [
 	"source",
 	"trackingId",
@@ -264,7 +266,7 @@ describe("exportUtils", () => {
 		);
 
 		const { headers, rows } = lastWrite();
-		expect(cell(rows, headers, 0, "cntrRdg")).toBe("0");
+		expect(cell(rows, headers, 0, "cntrRdg")).toBe(0);
 		expect(cell(rows, headers, 0, "model")).toBe("false");
 	});
 
@@ -313,13 +315,45 @@ describe("exportUtils", () => {
 		expect(cell(rows, headers, 0, "customerName")).toBe(note);
 	});
 
-	it("truncates values over Excel's 32,767-character cell limit", async () => {
+	it("writes mileage as a number cell and identifiers as text", async () => {
+		await exportAllSystemDataXLSX(
+			[{ ...mockData[0], id: "num", cntrRdg: 4500, mobile: "0100" }],
+			"Renault",
+		);
+
+		const { sheet, headers } = lastWrite();
+		const at = (header: string) =>
+			sheet[XLSX.utils.encode_cell({ r: 1, c: headers.indexOf(header) })];
+		expect(at("cntrRdg").t).toBe("n");
+		expect(at("cntrRdg").v).toBe(4500);
+		expect(at("mobile").t).toBe("s");
+		expect(at("mobile").v).toBe("0100");
+	});
+
+	it("truncates values over Excel's 32,767-character cell limit with a marker", async () => {
 		await exportAllSystemDataXLSX(
 			[{ ...mockData[0], id: "big", description: "x".repeat(40000) }],
 			"Renault",
 		);
 
 		const { headers, rows } = lastWrite();
-		expect(cell(rows, headers, 0, "description")).toHaveLength(32767);
+		const value = cell(rows, headers, 0, "description");
+		expect(value).toHaveLength(32767);
+		expect(value.endsWith(TRUNCATION_MARKER)).toBe(true);
+	});
+
+	it("never keeps half of a surrogate pair at the truncation point", async () => {
+		const keep = 32767 - TRUNCATION_MARKER.length;
+		// The emoji's high surrogate lands on the last kept code unit.
+		const text = `${"x".repeat(keep - 1)}\u{1F697}${"y".repeat(100)}`;
+		await exportAllSystemDataXLSX(
+			[{ ...mockData[0], id: "emoji", description: text }],
+			"Renault",
+		);
+
+		const { headers, rows } = lastWrite();
+		expect(cell(rows, headers, 0, "description")).toBe(
+			`${"x".repeat(keep - 1)}${TRUNCATION_MARKER}`,
+		);
 	});
 });
