@@ -17,7 +17,7 @@ Authenticated App Router route for creating, editing, validating, printing, expo
 
 ## Side Effects
 - `[useOrdersPageHandlers.ts:useOrdersPageHandlers]` — Subscribes to `useOrdersQuery("orders")`, `useOrdersQuery("freeze")`, and `useDraftSession("orders")`; triggers `checkNotifications()` on `effectiveOrdersData` updates; syncs `selectedRows` via `useSelectedRowsSync`.
-- `[useOrdersPageHandlers.ts:useOrdersPageHandlers]` — Executes `applyCommand`, `requestCallRelease`, `exportToLogisticsXLSX`, `printOrderDocument`, `printReservationLabels`, `logger.error`, and `sonner` toasts; `[page.tsx:OrdersPage]` also exports CSV via `gridApi?.exportDataAsCsv()` and toggles scroll direction on `onContextMenu`.
+- `[useOrdersPageHandlers.ts:useOrdersPageHandlers]` — Executes `applyCommand`, `requestCallRelease`, `exportToLogisticsXLSX`, `printOrderDocument`, `printReservationLabels`, `logger.error`, and `sonner` toasts; `[page.tsx:OrdersPage]` also exports CSV via `exportGridCsv(gridApi)` (selected rows if any, else filtered rows) and toggles scroll direction on `onContextMenu`.
 
 ## Verification
 - Run: `pnpm test`

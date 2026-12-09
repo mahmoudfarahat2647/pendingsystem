@@ -1,6 +1,6 @@
 "use client";
 
-import type { CellValueChangedEvent } from "ag-grid-community";
+import type { CellValueChangedEvent, GridApi } from "ag-grid-community";
 import type { useRouter } from "next/navigation";
 import { useCallback } from "react";
 import { toast } from "sonner";
@@ -29,6 +29,7 @@ import type { UIActions } from "@/store/types";
 import type { PartStatus, PendingRow } from "@/types";
 
 export interface UseSearchResultsActionsArgs {
+	gridApi: GridApi<PendingRow> | null;
 	selectedRows: PendingRow[];
 	setSelectedRows: React.Dispatch<React.SetStateAction<PendingRow[]>>;
 	isSameSource: boolean;
@@ -87,6 +88,7 @@ const SOURCE_TO_ROUTE: Record<string, string> = {
 // bulk delete/status-update, export, badge navigation, and the inline
 // status-cell edit with its VIN auto-move follow-through.
 export const useSearchResultsActions = ({
+	gridApi,
 	selectedRows,
 	setSelectedRows,
 	isSameSource,
@@ -513,10 +515,20 @@ export const useSearchResultsActions = ({
 	);
 
 	const handleExtract = useCallback(() => {
-		exportToLogisticsXLSX(filteredResults).catch(() => {
+		let rows = filteredResults;
+		if (selectedRows.length > 0) {
+			rows = selectedRows;
+		} else if (gridApi) {
+			const displayed: PendingRow[] = [];
+			gridApi.forEachNodeAfterFilterAndSort((node) => {
+				if (!node.group && node.data) displayed.push(node.data);
+			});
+			rows = displayed;
+		}
+		exportToLogisticsXLSX(rows).catch(() => {
 			toast.error("Export failed");
 		});
-	}, [filteredResults]);
+	}, [filteredResults, selectedRows, gridApi]);
 
 	const onBadgeNavigate = useCallback(
 		(source: string) => {

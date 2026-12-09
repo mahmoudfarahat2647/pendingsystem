@@ -21,7 +21,7 @@ import { useRowModals } from "@/hooks/useRowModals";
 import { useSelectAllByVin } from "@/hooks/useSelectAllByVin";
 import { useSelectedRowsSync } from "@/hooks/useSelectedRowsSync";
 import { useT } from "@/hooks/useT";
-import { trySelectRowsByVin } from "@/lib/ag-grid-helpers";
+import { exportGridCsv, trySelectRowsByVin } from "@/lib/ag-grid-helpers";
 import { printReservationLabels } from "@/lib/printing/reservationLabels";
 import { useAppStore } from "@/store/useStore";
 import type { PendingRow } from "@/types";
@@ -178,7 +178,7 @@ export default function BookingPage() {
 				rowData={effectiveBookingData}
 				draftDirty={draftDirty}
 				hasMixedVins={hasMixedVins}
-				onExtract={() => gridApi?.exportDataAsCsv()}
+				onExtract={() => exportGridCsv(gridApi)}
 				onFilterToggle={() => setShowFilters((v) => !v)}
 				onReserve={() => {
 					const reservedRows = filterReservedRows(selectedRows, partStatuses);

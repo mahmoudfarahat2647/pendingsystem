@@ -17,6 +17,7 @@ import { useDraftSession } from "@/hooks/useDraftSession";
 import { useRowModals } from "@/hooks/useRowModals";
 import { useSelectAllByVin } from "@/hooks/useSelectAllByVin";
 import { useSelectedRowsSync } from "@/hooks/useSelectedRowsSync";
+import { exportGridCsv } from "@/lib/ag-grid-helpers";
 import { useAppStore } from "@/store/useStore";
 import type { PendingRow } from "@/types";
 import { useFreezePageActions } from "./useFreezePageActions";
@@ -128,7 +129,7 @@ export default function FreezePage() {
 			<FreezeToolbar
 				selectedRows={selectedRows}
 				rowData={effectiveData}
-				onExtract={() => gridApi?.exportDataAsCsv()}
+				onExtract={() => exportGridCsv(gridApi)}
 				onFilterToggle={() => setShowFilters(!showFilters)}
 				onSelectAllByVin={onSelectAllByVin}
 				isSelectAllByVinDisabled={isSelectAllByVinDisabled}

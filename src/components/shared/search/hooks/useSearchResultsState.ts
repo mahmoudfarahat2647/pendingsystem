@@ -347,6 +347,7 @@ export const useSearchResultsState = () => {
 		onBadgeNavigate,
 		onCellValueChanged,
 	} = useSearchResultsActions({
+		gridApi,
 		selectedRows,
 		setSelectedRows,
 		isSameSource,
