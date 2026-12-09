@@ -17,7 +17,7 @@ Authenticated App Router route for managing scheduled customer bookings, rebooki
 
 ## Side Effects
 - `[page.tsx:BookingPage]` — Subscribes to `useOrdersQuery("booking")` and `useDraftSession("booking")`; triggers `checkNotifications()` on `bookingRowData` updates; consumes `pendingVinSelection` from `useAppStore` via `trySelectRowsByVin` and clears it with `setPendingVinSelection(null)` when matched.
-- `[page.tsx:BookingPage]` — Exports CSV via `gridApi?.exportDataAsCsv()`, prints reservation labels via `printReservationLabels(reservedRows)`, and toggles scroll direction on `onContextMenu`.
+- `[page.tsx:BookingPage]` — Exports CSV via `exportGridCsv(gridApi)` (selected rows if any, else filtered rows), prints reservation labels via `printReservationLabels(reservedRows)`, and toggles scroll direction on `onContextMenu`.
 - `[useBookingPageActions.ts:useBookingPageActions]` — Dispatches `patchRow`, `deleteRows`, and transition commands (`buildSendToArchiveCommands`, `buildSendToFreezeCommands`, `buildReorderCommands`, `buildRebookingCommands`, `buildMoveToMainCommands`) via `applyCommand`, clears `selectedRows`, and emits `sonner` toasts.
 
 ## Verification

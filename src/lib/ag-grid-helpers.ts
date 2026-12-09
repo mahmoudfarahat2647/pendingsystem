@@ -1,4 +1,4 @@
-import type { GridApi, IRowNode } from "ag-grid-community";
+import type { CsvExportParams, GridApi, IRowNode } from "ag-grid-community";
 
 export function ensurePagedRowVisible(api: GridApi, node: IRowNode): void {
 	if (api.paginationGetTotalPages() > 1) {
@@ -106,4 +106,27 @@ export function trySelectRowsByVin(
 	}
 
 	return matchingNodes.length > 0;
+}
+
+/**
+ * Context-aware CSV export: the selected rows that are currently visible when any
+ * are, otherwise every row that passes the grid's active filters (in the current
+ * sort order). Selected rows hidden by a filter are not counted, so a selection
+ * that is entirely filtered out falls back to the visible rows instead of
+ * producing an empty file.
+ */
+export function exportGridCsv<T>(
+	api: GridApi<T> | null,
+	params: CsvExportParams = {},
+): void {
+	if (!api) return;
+	let visibleSelected = 0;
+	api.forEachNodeAfterFilter((node) => {
+		if (!node.group && node.isSelected()) visibleSelected += 1;
+	});
+	api.exportDataAsCsv({
+		...params,
+		exportedRows: "filteredAndSorted",
+		onlySelected: visibleSelected > 0,
+	});
 }

@@ -17,7 +17,7 @@ Authenticated App Router route for reviewing archived part lines, editing allowe
 - `[useArchivePageActions.ts:useArchivePageActions]` — All mutations are dispatched exclusively through `applyCommand` in the active draft session.
 
 ## Side Effects
-- `[page.tsx:ArchivePage]` — Subscribes to `useOrdersQuery("archive")` and `useDraftSession("archive")`; invokes `checkNotifications()` whenever `archiveRowData` updates; exports CSV via `gridApi?.exportDataAsCsv()`; toggles horizontal/vertical overflow on `onContextMenu`.
+- `[page.tsx:ArchivePage]` — Subscribes to `useOrdersQuery("archive")` and `useDraftSession("archive")`; invokes `checkNotifications()` whenever `archiveRowData` updates; exports CSV via `exportGridCsv(gridApi)` (selected rows if any, else filtered rows); toggles horizontal/vertical overflow on `onContextMenu`.
 - `[useArchivePageActions.ts:useArchivePageActions]` — Queues `patchRow`, `deleteRows`, and stage-transition commands (`buildSendToArchiveCommands`, `buildBookingCommands`, `buildReorderCommands`, `buildMoveToMainCommands`) via `applyCommand`, clears `selectedRows`, and emits `sonner` `toast.success` / `toast.error` notifications.
 
 ## Verification

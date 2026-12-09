@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DynamicDataGrid as DataGrid } from "@/components/grid";
 import { MainSheetToolbar } from "@/components/main-sheet/MainSheetToolbar";
+import { exportGridCsv } from "@/lib/ag-grid-helpers";
 import { logger } from "@/lib/logger";
 
 const BookingCalendarModal = dynamic(
@@ -247,7 +248,7 @@ export default function MainSheetPage() {
 							onReorder={openReorder}
 							onSendToCallList={handleSendToCallList}
 							onDelete={openDeleteConfirm}
-							onExtract={() => gridApi?.exportDataAsCsv()}
+							onExtract={() => exportGridCsv(gridApi)}
 							onFilterToggle={() => setShowFilters(!showFilters)}
 							onPrint={() => {
 								const printableRows = filterPrintableRows(

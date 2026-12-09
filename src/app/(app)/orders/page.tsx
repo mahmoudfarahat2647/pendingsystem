@@ -18,6 +18,7 @@ import {
 import { buildReleaseAuthorization } from "@/domain/order/releaseGate";
 import { useReleaseGate } from "@/hooks/useReleaseGate";
 import { useRowModals } from "@/hooks/useRowModals";
+import { exportGridCsv } from "@/lib/ag-grid-helpers";
 
 const OrderFormModal = dynamic(
 	() => import("@/components/orders/form").then((mod) => mod.OrderFormModal),
@@ -173,7 +174,7 @@ export default function OrdersPage() {
 						}}
 						onShareToLogistics={handleShareToLogistics}
 						onCallList={handleSendToCallList}
-						onExtract={() => gridApi?.exportDataAsCsv()}
+						onExtract={() => exportGridCsv(gridApi)}
 						onSetAllRDate={handleSetAllRDate}
 						onFilterToggle={() => setShowFilters(!showFilters)}
 						partStatuses={partStatuses}

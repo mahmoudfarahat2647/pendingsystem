@@ -809,6 +809,92 @@ describe("SearchResultsView", () => {
 			]);
 		});
 
+		it("exports only the selected rows when a selection exists", async () => {
+			const rowA = createRow({ id: "main-a" });
+			const rowB = createRow({ id: "main-b" });
+			mocks.queryData.main = [rowA, rowB];
+
+			renderView();
+
+			const gridApi = createMockGridApi({
+				filteredNodes: [
+					createMockGridNode({ selected: true, data: rowA }),
+					createMockGridNode({ data: rowB }),
+				],
+			});
+			await connectGridApi(gridApi);
+			await triggerSelectionChanged([rowA], gridApi);
+
+			await act(async () => {
+				mocks.searchToolbarProps?.onExtract();
+			});
+
+			expect(mocks.exportToLogisticsXLSX).toHaveBeenCalledWith([
+				expect.objectContaining({ id: "main-a" }),
+			]);
+		});
+
+		it("exports the grid-filtered rows when nothing is selected", async () => {
+			const rowA = createRow({ id: "main-a" });
+			const rowB = createRow({ id: "main-b" });
+			mocks.queryData.main = [rowA, rowB];
+
+			renderView();
+
+			const gridApi = createMockGridApi({
+				filteredNodes: [createMockGridNode({ data: rowB })],
+			});
+			await connectGridApi(gridApi);
+
+			await act(async () => {
+				mocks.searchToolbarProps?.onExtract();
+			});
+
+			expect(mocks.exportToLogisticsXLSX).toHaveBeenCalledWith([
+				expect.objectContaining({ id: "main-b" }),
+			]);
+		});
+
+		it("exports selected rows in grid sort order", async () => {
+			const rowA = createRow({ id: "main-a" });
+			const rowB = createRow({ id: "main-b" });
+			mocks.queryData.main = [rowA, rowB];
+
+			renderView();
+
+			const nodeA = createMockGridNode({ selected: true, data: rowA });
+			const nodeB = createMockGridNode({ selected: true, data: rowB });
+			const gridApi = createMockGridApi({
+				filteredNodes: [nodeA, nodeB],
+			});
+			await connectGridApi(gridApi);
+			await triggerSelectionChanged([rowB, rowA], gridApi);
+
+			await act(async () => {
+				mocks.searchToolbarProps?.onExtract();
+			});
+
+			expect(mocks.exportToLogisticsXLSX).toHaveBeenCalledWith([
+				expect.objectContaining({ id: "main-a" }),
+				expect.objectContaining({ id: "main-b" }),
+			]);
+		});
+
+		it("warns instead of exporting when the grid filter hides every row", async () => {
+			mocks.queryData.main = [createRow({ id: "main-a" })];
+
+			renderView();
+
+			await connectGridApi(createMockGridApi({ filteredNodes: [] }));
+
+			await act(async () => {
+				mocks.searchToolbarProps?.onExtract();
+			});
+
+			expect(mocks.exportToLogisticsXLSX).not.toHaveBeenCalled();
+			expect(mocks.toastWarning).toHaveBeenCalledWith("Nothing to export");
+		});
+
 		it("never renders 'No results found' from a model selection alone, since every chip matches at least one row", async () => {
 			// Options are derived from the current search results, so every
 			// selectable model is guaranteed to match >= 1 row, and a value that

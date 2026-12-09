@@ -15,7 +15,7 @@ Authenticated App Router route for reviewing frozen order lines, editing permitt
 - `[useFreezePageActions.ts:useFreezePageActions]` — `handleConfirmUnfreeze` requires `selectedRows.length > 0`; when `destinationStage === "call"`, it gates rows through `requestCallRelease({ rows: selectedRows, automatic: false })`, aborts if `approvedRows.length === 0`, and attaches `buildReleaseAuthorization` to `buildUnfreezeCommands` for rows with qualifying chassis (`getQualifyingChassis`).
 
 ## Side Effects
-- `[page.tsx:FreezePage]` — Subscribes to `useOrdersQuery("freeze")` and `useDraftSession("freeze")`; invokes `checkNotifications()` on `freezeRowData` updates; exports CSV via `gridApi?.exportDataAsCsv()`; toggles scroll direction on `onContextMenu`.
+- `[page.tsx:FreezePage]` — Subscribes to `useOrdersQuery("freeze")` and `useDraftSession("freeze")`; invokes `checkNotifications()` on `freezeRowData` updates; exports CSV via `exportGridCsv(gridApi)` (selected rows if any, else filtered rows); toggles scroll direction on `onContextMenu`.
 - `[useFreezePageActions.ts:useFreezePageActions]` — Awaits `requestCallRelease` when unfreezing to `"call"`, queues `patchRow` and unfreeze commands via `applyCommand`, clears `selectedRows`, and displays `sonner` toasts.
 
 ## Verification

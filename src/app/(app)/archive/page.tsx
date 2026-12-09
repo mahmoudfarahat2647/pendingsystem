@@ -22,6 +22,7 @@ import { useRowModals } from "@/hooks/useRowModals";
 import { useSelectAllByVin } from "@/hooks/useSelectAllByVin";
 import { useSelectedRowsSync } from "@/hooks/useSelectedRowsSync";
 import { useT } from "@/hooks/useT";
+import { exportGridCsv } from "@/lib/ag-grid-helpers";
 import { useAppStore } from "@/store/useStore";
 import type { PendingRow } from "@/types";
 import { useArchiveModals } from "./useArchiveModals";
@@ -157,7 +158,7 @@ export default function ArchivePage() {
 				selectedRows={selectedRows}
 				partStatuses={partStatuses}
 				rowData={effectiveData}
-				onExtract={() => gridApi?.exportDataAsCsv()}
+				onExtract={() => exportGridCsv(gridApi)}
 				onFilterToggle={() => setShowFilters(!showFilters)}
 				onUpdateStatus={handleUpdatePartStatus}
 				onReorder={openReorder}

@@ -20,6 +20,7 @@ import {
 	sortCallGroups,
 	UNGROUPED_GROUP_KEY,
 } from "@/domain/call-groups/callGroups";
+import { exportGridCsv } from "@/lib/ag-grid-helpers";
 import type { PendingRow } from "@/types";
 
 export const CALL_GROUP_HEADER_FILTER_SENTINEL =
@@ -394,7 +395,7 @@ export function resolveGridDropTargetGroupId(
 
 export function exportCallListCsvWithoutGroups(gridApi: GridApi | null): void {
 	if (!gridApi) return;
-	gridApi.exportDataAsCsv({
+	exportGridCsv(gridApi, {
 		shouldRowBeSkipped: (params: ShouldRowBeSkippedParams<CallListGridRow>) =>
 			isCallGroupHeaderRow(params.node?.data),
 	});
