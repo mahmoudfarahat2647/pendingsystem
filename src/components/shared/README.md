@@ -50,7 +50,7 @@ Cross-cutting application shell, navigation, global search, grid column configur
 - `[CompanyLogo.tsx:CompanyLogo]`: Inline SVG mark for normalized `"Zeekr"` and `"Renault"` company values.
 - `[InfoLabel.tsx:InfoLabel]`: Three-column inspection banner displaying customer, VIN, part, and warranty dates (expanding warranty footer when `repairSystem === "ضمان"`).
 - `[CallCustomerCounter.tsx:CallCustomerCounter]`: Displays unique non-empty normalized VIN count (`1 Customer` / `N Customers`).
-- `[VINLineCounter.tsx:VINLineCounter]`: Displays unique non-empty VIN count alongside total row count.
+- `[VINLineCounter.tsx:VINLineCounter]`: Displays total row count followed by the unique non-empty VIN count.
 - `[LocalizedScope.tsx:LocalizedScope]`: Wraps leaf translated text in `<span lang="ar" dir="rtl" className="font-arabic">` when `lang !== "en"`.
 
 ### Subdirectories
