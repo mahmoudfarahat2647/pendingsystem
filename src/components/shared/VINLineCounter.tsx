@@ -33,22 +33,22 @@ export const VINLineCounter = ({ rows, className }: VINLineCounterProps) => {
 					)}
 				>
 					<div className="flex items-center gap-2 text-[10px] font-bold tracking-wider uppercase">
-						<div className="flex items-center gap-1.5 text-emerald-500 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-							<span className="font-mono text-xs">{counts.vins}</span>
-							<span className="opacity-70 group-hover:opacity-100">VIN</span>
+						<div className="flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors">
+							<span className="font-mono text-xs">{counts.lines}</span>
+							<span className="opacity-70 group-hover:opacity-100">Lines</span>
 						</div>
 
 						<div className="w-px h-3 bg-black/10 dark:bg-white/10 group-hover:bg-black/10 dark:group-hover:bg-white/20 transition-colors" />
 
-						<div className="flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors">
-							<span className="font-mono text-xs">{counts.lines}</span>
-							<span className="opacity-70 group-hover:opacity-100">Lines</span>
+						<div className="flex items-center gap-1.5 text-emerald-500 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+							<span className="font-mono text-xs">{counts.vins}</span>
+							<span className="opacity-70 group-hover:opacity-100">VIN</span>
 						</div>
 					</div>
 				</div>
 			</TooltipTrigger>
 			<TooltipContent side="top" className="text-xs">
-				Unique VINs | Total Lines
+				Total Lines | Unique VINs
 			</TooltipContent>
 		</Tooltip>
 	);
