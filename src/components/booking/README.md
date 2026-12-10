@@ -12,7 +12,7 @@ UI components for the Booking stage grid toolbar, booking scheduling calendar, B
 - `[BookingSidebarFooter.tsx:BookingSidebarFooter]`: Sidebar footer button that formats `selectedDate` as `"yyyy-MM-dd"` and invokes `onConfirm`, `onNoteReset`, and `onStatusReset`.
 - `[BookingSidebarHeader.tsx:BookingSidebarHeader]`: Sidebar header rendering the close button and, when `selectedRows.length > 0`, the `New Booking` summary, customer `mobile` number, and controlled `bookingNote` input.
 - `[BookingTasks.tsx:BookingTasks]`: Static three-item checklist (`warranty`, `km`, `early`) rendered with `PlayfulTodolist`.
-- `[BookingToolbar.tsx:BookingToolbar]`: Stage toolbar for the `"booking"` grid integrating `LayoutSaveButton`, `CopyForEmailButton`, `SelectAllByVinButton`, `VINLineCounter`, `MoveToMainButton`, status dropdown, and stage-transfer/action buttons.
+- `[BookingToolbar.tsx:BookingToolbar]`: Stage toolbar for the `"booking"` grid integrating `GridToolsCapsule`, `CopyForEmailButton`, `SelectAllByVinButton`, `VINLineCounter`, `MoveToMainButton`, status dropdown, and stage-transfer/action buttons.
 - [hooks](./hooks/README.md): Booking calendar state, Inquiry visit indexing, search filtering, and history navigation hook (`useBookingCalendar`).
 
 ## Invariants
@@ -25,7 +25,7 @@ UI components for the Booking stage grid toolbar, booking scheduling calendar, B
 - `BookingToolbar` gates `Reserve/Print Label`, `Update Status`, `Delete`, and `MoveToMainButton` on `selectedRows.length > 0`; gates `Archive`, `Freeze`, and `Reorder` on `selectedRows.length > 0 && !hasMixedVins`; and additionally gates `Reschedule Booking` on `!draftDirty` (`[BookingToolbar.tsx:BookingToolbar]`).
 
 ## Side Effects
-- `BookingToolbar` subscribes to `"booking"` column layout tracking via `useColumnLayoutTracker("booking")` (`LayoutSaveButton` save/save-as-default/reset callbacks) and reads grid selection formatting via `useCopyForEmailRows(selectedRows, gridApi)` (`[BookingToolbar.tsx:BookingToolbar]`).
+- `BookingToolbar` subscribes to `"booking"` column layout tracking via `useColumnLayoutTracker("booking")` (wired to `GridToolsCapsule` save/save-as-default/reset callbacks) and reads grid selection formatting via `useCopyForEmailRows(selectedRows, gridApi)` (`[BookingToolbar.tsx:BookingToolbar]`).
 - `BookingInquirySearchField`, `BookingInquirySearchResults`, `BookingSidebarCustomerList`, `BookingSidebarDetails`, `BookingSidebarFooter`, `BookingSidebarHeader`, and `BookingCalendarGrid` emit user actions strictly through caller-supplied callbacks (`onChange`, `onClear`, `onSelectResult`, `setSelectedBookingId`, `onHistoryDateClick`, `onConfirm`, `onNoteReset`, `onStatusReset`, `setBookingNote`, `onClose`, `onMonthChange`, `onDateSelect`) without direct network or storage writes.
 
 ## Verification

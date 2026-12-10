@@ -39,6 +39,7 @@ Cross-cutting application shell, navigation, global search, grid column configur
 
 ### Toolbar Controls, Filters, Badges & Visuals
 - `[ToolbarBadge.tsx:ToolbarBadge]`, `[PrintLabelBadge.tsx:PrintLabelBadge]`, & `[StageTransferBadge.tsx:StageTransferBadge]`: Shared `role="group"` toolbar pill containers that set `lang` without `dir` to preserve button order across locales.
+- `[GridToolsCapsule.tsx:GridToolsCapsule]` & `[GridToolsCapsule.tsx:GridToolsCapsuleProps]`: Shared right-hand `role="group"` toolbar capsule grouping Extract, Toggle filters, and `LayoutSaveButton`.
 - `[MoveToMainButton.tsx:MoveToMainButton]`: Icon action button for moving eligible rows to Main Sheet.
 - `[CopyForEmailButton.tsx:CopyForEmailButton]`: Copies `EmailTableRow[]` as both `text/html` and `text/plain` via `ClipboardItem` and `buildEmailTableClipboard`.
 - `[SelectAllByVinButton.tsx:SelectAllByVinButton]`: Icon button triggering VIN-grouped row selection.

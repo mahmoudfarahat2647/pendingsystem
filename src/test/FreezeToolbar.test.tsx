@@ -1,13 +1,15 @@
 import "@testing-library/jest-dom";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	FreezeToolbar,
 	type FreezeToolbarProps,
 } from "@/components/freeze/FreezeToolbar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PendingRowSchema } from "@/schemas/order.schema";
+import { useAppStore } from "@/store/useStore";
 import type { PendingRow } from "@/types";
 
 const renderWithProvider = (ui: React.ReactElement) => {
@@ -41,34 +43,106 @@ const defaultProps: FreezeToolbarProps = {
 };
 
 describe("FreezeToolbar", () => {
-	it("renders toolbar elements including Extract, Filter, and Line counter", () => {
+	afterEach(() => {
+		useAppStore.setState({ dirtyLayouts: {}, positionDirtyLayouts: {} });
+	});
+
+	it("renders toolbar elements including Grid tools and Line counter", () => {
+		renderWithProvider(<FreezeToolbar {...defaultProps} />);
+
+		const gridTools = screen.getByRole("group", { name: "Grid tools" });
+		expect(
+			within(gridTools).getByRole("button", { name: "Extract" }),
+		).toBeInTheDocument();
+		expect(
+			within(gridTools).getByRole("button", { name: "Toggle filters" }),
+		).toBeInTheDocument();
+		expect(
+			within(gridTools).getByRole("button", { name: "Layout arrangement" }),
+		).toBeInTheDocument();
+		expect(screen.getByText("Lines")).toBeInTheDocument();
+	});
+
+	it("groups Extract, Toggle filters, and Layout arrangement in order inside the right-hand Grid tools capsule", () => {
 		const { container } = renderWithProvider(
 			<FreezeToolbar {...defaultProps} />,
 		);
 
-		expect(getButtonByIcon(container, "lucide-download")).toBeInTheDocument();
-		expect(getButtonByIcon(container, "lucide-filter")).toBeInTheDocument();
-		expect(screen.getByText("Lines")).toBeInTheDocument();
+		const groups = screen.getAllByRole("group", { name: "Grid tools" });
+		expect(groups).toHaveLength(1);
+		const gridTools = groups[0];
+
+		const buttons = within(gridTools).getAllByRole("button");
+		expect(buttons.map((btn) => btn.getAttribute("aria-label"))).toEqual([
+			"Extract",
+			"Toggle filters",
+			"Layout arrangement",
+		]);
+
+		const toolbarRoot = container.firstElementChild;
+		const leftCluster = toolbarRoot?.firstElementChild;
+		const rightCluster = toolbarRoot?.lastElementChild;
+		expect(leftCluster).not.toBe(rightCluster);
+		expect(rightCluster).toContainElement(gridTools);
+		for (const btn of buttons) {
+			expect(leftCluster).not.toContainElement(btn);
+		}
+
+		expect(gridTools.previousElementSibling).toHaveTextContent("VIN");
+		expect(gridTools.previousElementSibling).toHaveTextContent("Lines");
 	});
 
 	it("calls onExtract when Extract is clicked", () => {
 		const onExtract = vi.fn();
-		const { container } = renderWithProvider(
+		renderWithProvider(
 			<FreezeToolbar {...defaultProps} onExtract={onExtract} />,
 		);
-		const btn = getButtonByIcon(container, "lucide-download");
+		const gridTools = screen.getByRole("group", { name: "Grid tools" });
+		const btn = within(gridTools).getByRole("button", { name: "Extract" });
 		fireEvent.click(btn);
 		expect(onExtract).toHaveBeenCalledTimes(1);
 	});
 
 	it("calls onFilterToggle when Filter is clicked", () => {
 		const onFilterToggle = vi.fn();
-		const { container } = renderWithProvider(
+		renderWithProvider(
 			<FreezeToolbar {...defaultProps} onFilterToggle={onFilterToggle} />,
 		);
-		const btn = getButtonByIcon(container, "lucide-filter");
+		const gridTools = screen.getByRole("group", { name: "Grid tools" });
+		const btn = within(gridTools).getByRole("button", {
+			name: "Toggle filters",
+		});
 		fireEvent.click(btn);
 		expect(onFilterToggle).toHaveBeenCalledTimes(1);
+	});
+
+	it("opens Layout arrangement menu items", async () => {
+		const user = userEvent.setup();
+		renderWithProvider(<FreezeToolbar {...defaultProps} />);
+
+		const gridTools = screen.getByRole("group", { name: "Grid tools" });
+		await user.click(
+			within(gridTools).getByRole("button", { name: "Layout arrangement" }),
+		);
+
+		expect(
+			await screen.findByRole("menuitem", { name: /Save Current Layout/i }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("menuitem", { name: /Save as Default/i }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("menuitem", { name: /Reset to Default/i }),
+		).toBeInTheDocument();
+	});
+
+	it("keeps Grid tools enabled when selectedRows is empty", () => {
+		renderWithProvider(<FreezeToolbar {...defaultProps} selectedRows={[]} />);
+
+		const gridTools = screen.getByRole("group", { name: "Grid tools" });
+		for (const btn of within(gridTools).getAllByRole("button")) {
+			expect(btn).toBeEnabled();
+		}
 	});
 
 	it("calls onSelectAllByVin when SelectAllByVinButton is clicked", () => {

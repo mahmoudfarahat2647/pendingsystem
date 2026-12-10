@@ -5,15 +5,13 @@ import {
 	Archive,
 	Calendar,
 	CheckCircle,
-	Download,
-	Filter,
 	RotateCcw,
 	Snowflake,
 	Tag,
 	Trash2,
 } from "lucide-react";
 import { CopyForEmailButton } from "@/components/shared/CopyForEmailButton";
-import { LayoutSaveButton } from "@/components/shared/LayoutSaveButton";
+import { GridToolsCapsule } from "@/components/shared/GridToolsCapsule";
 import { MoveToMainButton } from "@/components/shared/MoveToMainButton";
 import { SelectAllByVinButton } from "@/components/shared/SelectAllByVinButton";
 import { StageTransferBadge } from "@/components/shared/StageTransferBadge";
@@ -88,43 +86,6 @@ export const BookingToolbar = ({
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2 bg-gray-50 dark:bg-[#141416] p-1.5 rounded-lg border border-black/10 dark:border-white/5">
 			<div className="flex flex-wrap items-center gap-2">
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							size="icon"
-							aria-label="Extract"
-							className="bg-white dark:bg-[#1c1c1e] hover:bg-gray-100 dark:hover:bg-[#2c2c2e] text-gray-700 dark:text-gray-300 border-none rounded-md h-8 w-8"
-							onClick={onExtract}
-						>
-							<Download className="h-3.5 w-3.5" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Extract</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							size="icon"
-							variant="ghost"
-							aria-label="Filter"
-							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
-							onClick={onFilterToggle}
-						>
-							<Filter className="h-3.5 w-3.5" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Filter</TooltipContent>
-				</Tooltip>
-
-				<LayoutSaveButton
-					isDirty={isDirty}
-					isPositionDirty={isPositionDirty}
-					onSave={saveLayout}
-					onSaveAsDefault={saveAsDefault}
-					onReset={resetLayout}
-				/>
-
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<Button
@@ -278,13 +239,22 @@ export const BookingToolbar = ({
 				</StageTransferBadge>
 			</div>
 
-			<div className="flex flex-wrap items-center gap-1.5 ml-auto shrink-0">
+			<div className="flex flex-nowrap items-center gap-1.5 ml-auto shrink-0">
 				<CopyForEmailButton rows={copyForEmailRows} />
 				<SelectAllByVinButton
 					onSelectAllByVin={onSelectAllByVin}
 					isDisabled={isSelectAllByVinDisabled}
 				/>
 				<VINLineCounter rows={rowData} />
+				<GridToolsCapsule
+					onExtract={onExtract}
+					onFilterToggle={onFilterToggle}
+					isDirty={isDirty}
+					isPositionDirty={isPositionDirty}
+					onSave={saveLayout}
+					onSaveAsDefault={saveAsDefault}
+					onReset={resetLayout}
+				/>
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<Button

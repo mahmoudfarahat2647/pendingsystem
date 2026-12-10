@@ -1,7 +1,10 @@
-import { fireEvent, render } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import "@testing-library/jest-dom";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BookingToolbar } from "@/components/booking/BookingToolbar";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useAppStore } from "@/store/useStore";
 import type { PendingRow } from "@/types";
 
 const renderWithProvider = (ui: React.ReactElement) => {
@@ -36,6 +39,10 @@ const defaultProps = {
 };
 
 describe("BookingToolbar", () => {
+	afterEach(() => {
+		useAppStore.setState({ dirtyLayouts: {}, positionDirtyLayouts: {} });
+	});
+
 	it("disables the Reschedule Booking button when draftDirty is true (with a selection)", () => {
 		const { container } = renderWithProvider(
 			<BookingToolbar
@@ -145,5 +152,97 @@ describe("BookingToolbar", () => {
 		}
 		fireEvent.click(freezeButton);
 		expect(onFreeze).toHaveBeenCalledTimes(1);
+	});
+
+	it("groups Extract, Toggle filters, and Layout arrangement in order inside the right-hand Grid tools capsule", () => {
+		const { container } = renderWithProvider(
+			<BookingToolbar {...defaultProps} />,
+		);
+
+		const groups = screen.getAllByRole("group", { name: "Grid tools" });
+		expect(groups).toHaveLength(1);
+		const gridTools = groups[0];
+
+		const buttons = within(gridTools).getAllByRole("button");
+		expect(buttons.map((btn) => btn.getAttribute("aria-label"))).toEqual([
+			"Extract",
+			"Toggle filters",
+			"Layout arrangement",
+		]);
+
+		const toolbarRoot = container.firstElementChild;
+		const leftCluster = toolbarRoot?.firstElementChild;
+		const rightCluster = toolbarRoot?.lastElementChild;
+		expect(leftCluster).not.toBe(rightCluster);
+		expect(rightCluster).toContainElement(gridTools);
+		for (const btn of buttons) {
+			expect(leftCluster).not.toContainElement(btn);
+		}
+
+		expect(gridTools.previousElementSibling).toHaveTextContent("VIN");
+		expect(gridTools.previousElementSibling).toHaveTextContent("Lines");
+		const deleteButton = screen.getByRole("button", { name: "Delete" });
+		expect(gridTools.nextElementSibling).toBe(deleteButton);
+	});
+
+	it("calls onExtract and onFilterToggle from the Grid tools capsule", () => {
+		const onExtract = vi.fn();
+		const onFilterToggle = vi.fn();
+		renderWithProvider(
+			<BookingToolbar
+				{...defaultProps}
+				onExtract={onExtract}
+				onFilterToggle={onFilterToggle}
+			/>,
+		);
+
+		const gridTools = screen.getByRole("group", { name: "Grid tools" });
+		fireEvent.click(within(gridTools).getByRole("button", { name: "Extract" }));
+		fireEvent.click(
+			within(gridTools).getByRole("button", { name: "Toggle filters" }),
+		);
+
+		expect(onExtract).toHaveBeenCalledTimes(1);
+		expect(onFilterToggle).toHaveBeenCalledTimes(1);
+	});
+
+	it("opens Layout arrangement menu items and confirmation popover when dirty", async () => {
+		const user = userEvent.setup();
+		useAppStore.setState({ dirtyLayouts: { booking: true } });
+		renderWithProvider(<BookingToolbar {...defaultProps} />);
+
+		const gridTools = screen.getByRole("group", { name: "Grid tools" });
+		await user.click(
+			within(gridTools).getByRole("button", { name: "Layout arrangement" }),
+		);
+
+		const saveCurrentItem = await screen.findByRole("menuitem", {
+			name: /Save Current Layout/i,
+		});
+		expect(
+			screen.getByRole("menuitem", { name: /Save as Default/i }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("menuitem", { name: /Reset to Default/i }),
+		).toBeInTheDocument();
+
+		await user.click(saveCurrentItem);
+		expect(await screen.findByText("Save Layout?")).toBeInTheDocument();
+	});
+
+	it("keeps Grid tools enabled when selectedRows is empty, draftDirty is true, and hasMixedVins is true", () => {
+		renderWithProvider(
+			<BookingToolbar
+				{...defaultProps}
+				selectedRows={[]}
+				draftDirty={true}
+				hasMixedVins={true}
+			/>,
+		);
+
+		const gridTools = screen.getByRole("group", { name: "Grid tools" });
+		for (const btn of within(gridTools).getAllByRole("button")) {
+			expect(btn).toBeEnabled();
+		}
 	});
 });

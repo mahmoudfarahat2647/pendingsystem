@@ -1,13 +1,14 @@
 import "@testing-library/jest-dom";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	CallListToolbar,
 	type CallListToolbarProps,
 } from "@/components/call-list/CallListToolbar";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useAppStore } from "@/store/useStore";
 import type { PartStatusDef, PendingRow } from "@/types";
 
 const renderWithProvider = (ui: React.ReactElement) => {
@@ -59,6 +60,10 @@ const defaultProps: CallListToolbarProps = {
 };
 
 describe("CallListToolbar", () => {
+	afterEach(() => {
+		useAppStore.setState({ dirtyLayouts: {}, positionDirtyLayouts: {} });
+	});
+
 	it("disables Reserve, Update Status, Send to Booking, Send to Reorder, Archive, and Delete when selectedRows is empty", () => {
 		const { container } = renderWithProvider(
 			<CallListToolbar {...defaultProps} selectedRows={[]} />,
@@ -91,22 +96,99 @@ describe("CallListToolbar", () => {
 
 	it("calls onExtract when Extract is clicked", () => {
 		const onExtract = vi.fn();
-		const { container } = renderWithProvider(
+		renderWithProvider(
 			<CallListToolbar {...defaultProps} onExtract={onExtract} />,
 		);
-		const btn = getButtonByIcon(container, "lucide-download");
+		const gridTools = screen.getByRole("group", { name: "Grid tools" });
+		const btn = within(gridTools).getByRole("button", { name: "Extract" });
 		fireEvent.click(btn);
 		expect(onExtract).toHaveBeenCalledTimes(1);
 	});
 
 	it("calls onFilterToggle when Filter is clicked", () => {
 		const onFilterToggle = vi.fn();
-		const { container } = renderWithProvider(
+		renderWithProvider(
 			<CallListToolbar {...defaultProps} onFilterToggle={onFilterToggle} />,
 		);
-		const btn = getButtonByIcon(container, "lucide-filter");
+		const gridTools = screen.getByRole("group", { name: "Grid tools" });
+		const btn = within(gridTools).getByRole("button", {
+			name: "Toggle filters",
+		});
 		fireEvent.click(btn);
 		expect(onFilterToggle).toHaveBeenCalledTimes(1);
+	});
+
+	it("groups Extract, Toggle filters, and Layout arrangement in order inside the right-hand Grid tools capsule and keeps the repair system filter on the left", () => {
+		const { container } = renderWithProvider(
+			<CallListToolbar {...defaultProps} />,
+		);
+
+		const groups = screen.getAllByRole("group", { name: "Grid tools" });
+		expect(groups).toHaveLength(1);
+		const gridTools = groups[0];
+
+		const buttons = within(gridTools).getAllByRole("button");
+		expect(buttons.map((btn) => btn.getAttribute("aria-label"))).toEqual([
+			"Extract",
+			"Toggle filters",
+			"Layout arrangement",
+		]);
+
+		const toolbarRoot = container.firstElementChild;
+		const leftCluster = toolbarRoot?.firstElementChild;
+		const rightCluster = toolbarRoot?.lastElementChild;
+		expect(leftCluster).not.toBe(rightCluster);
+		expect(rightCluster).toContainElement(gridTools);
+		for (const btn of buttons) {
+			expect(leftCluster).not.toContainElement(btn);
+		}
+
+		expect(leftCluster).toContainElement(
+			screen.getByLabelText("Filter repair system"),
+		);
+
+		expect(gridTools.previousElementSibling).toHaveTextContent(/Customers?/i);
+		const deleteButton = screen.getByRole("button", { name: "Delete" });
+		expect(rightCluster).toContainElement(deleteButton);
+		expect(
+			Boolean(
+				gridTools.compareDocumentPosition(deleteButton) &
+					Node.DOCUMENT_POSITION_FOLLOWING,
+			),
+		).toBe(true);
+	});
+
+	it("opens Layout arrangement menu items and shows Save Layout confirmation when dirty", async () => {
+		const user = userEvent.setup();
+		useAppStore.setState({ dirtyLayouts: { "call-list": true } });
+		renderWithProvider(<CallListToolbar {...defaultProps} />);
+
+		const gridTools = screen.getByRole("group", { name: "Grid tools" });
+		await user.click(
+			within(gridTools).getByRole("button", { name: "Layout arrangement" }),
+		);
+
+		const saveCurrentItem = await screen.findByRole("menuitem", {
+			name: /Save Current Layout/i,
+		});
+		expect(
+			screen.getByRole("menuitem", { name: /Save as Default/i }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("menuitem", { name: /Reset to Default/i }),
+		).toBeInTheDocument();
+
+		await user.click(saveCurrentItem);
+		expect(await screen.findByText("Save Layout?")).toBeInTheDocument();
+	});
+
+	it("keeps Grid tools enabled when selectedRows is empty", () => {
+		renderWithProvider(<CallListToolbar {...defaultProps} selectedRows={[]} />);
+
+		const gridTools = screen.getByRole("group", { name: "Grid tools" });
+		for (const btn of within(gridTools).getAllByRole("button")) {
+			expect(btn).toBeEnabled();
+		}
 	});
 
 	it("calls onReserve when Reserve button is clicked", () => {

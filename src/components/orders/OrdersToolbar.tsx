@@ -5,9 +5,7 @@ import {
 	Archive,
 	Calendar,
 	CheckCircle,
-	Download,
 	FileCheck,
-	Filter,
 	Link,
 	Pencil,
 	Phone,
@@ -19,7 +17,7 @@ import {
 	Trash2,
 } from "lucide-react";
 import { CopyForEmailButton } from "@/components/shared/CopyForEmailButton";
-import { LayoutSaveButton } from "@/components/shared/LayoutSaveButton";
+import { GridToolsCapsule } from "@/components/shared/GridToolsCapsule";
 import { PrintLabelBadge } from "@/components/shared/PrintLabelBadge";
 import { SelectAllByVinButton } from "@/components/shared/SelectAllByVinButton";
 import { StageTransferBadge } from "@/components/shared/StageTransferBadge";
@@ -199,44 +197,6 @@ export const OrdersToolbar = ({
 					</TooltipTrigger>
 					<TooltipContent>Set Link / Path</TooltipContent>
 				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							size="icon"
-							variant="ghost"
-							aria-label="Extract"
-							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
-							onClick={onExtract}
-						>
-							<Download className="h-3.5 w-3.5" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Extract</TooltipContent>
-				</Tooltip>
-
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							size="icon"
-							variant="ghost"
-							aria-label="Toggle filters"
-							className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white h-8 w-8"
-							onClick={onFilterToggle}
-						>
-							<Filter className="h-3.5 w-3.5" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Filter</TooltipContent>
-				</Tooltip>
-
-				<LayoutSaveButton
-					isDirty={isDirty}
-					isPositionDirty={isPositionDirty}
-					onSave={saveLayout}
-					onSaveAsDefault={saveAsDefault}
-					onReset={resetLayout}
-				/>
 
 				<div
 					className="w-px h-5 bg-black/10 dark:bg-white/10 mx-1"
@@ -424,7 +384,7 @@ export const OrdersToolbar = ({
 			</div>
 
 			<div
-				className="flex flex-wrap items-center gap-1.5 ml-auto shrink-0"
+				className="flex flex-nowrap items-center gap-1.5 ml-auto shrink-0"
 				suppressHydrationWarning={true}
 			>
 				<CopyForEmailButton rows={copyForEmailRows} />
@@ -433,6 +393,15 @@ export const OrdersToolbar = ({
 					isDisabled={isSelectAllByVinDisabled}
 				/>
 				<VINLineCounter rows={rowData} />
+				<GridToolsCapsule
+					onExtract={onExtract}
+					onFilterToggle={onFilterToggle}
+					isDirty={isDirty}
+					isPositionDirty={isPositionDirty}
+					onSave={saveLayout}
+					onSaveAsDefault={saveAsDefault}
+					onReset={resetLayout}
+				/>
 
 				<Tooltip>
 					<TooltipTrigger asChild>

@@ -1,13 +1,14 @@
 ﻿import "@testing-library/jest-dom";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	ArchiveToolbar,
 	type ArchiveToolbarProps,
 } from "@/components/archive/ArchiveToolbar";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useAppStore } from "@/store/useStore";
 import type { PartStatusDef, PendingRow } from "@/types";
 
 const renderWithProvider = (ui: React.ReactElement) => {
@@ -51,6 +52,10 @@ const defaultProps: ArchiveToolbarProps = {
 };
 
 describe("ArchiveToolbar", () => {
+	afterEach(() => {
+		useAppStore.setState({ dirtyLayouts: {}, positionDirtyLayouts: {} });
+	});
+
 	it("disables Update Status, Reorder, Reschedule Booking, and Delete when selectedRows is empty", () => {
 		const { container } = renderWithProvider(
 			<ArchiveToolbar {...defaultProps} selectedRows={[]} />,
@@ -77,22 +82,114 @@ describe("ArchiveToolbar", () => {
 
 	it("calls onExtract when Extract is clicked", () => {
 		const onExtract = vi.fn();
-		const { container } = renderWithProvider(
+		renderWithProvider(
 			<ArchiveToolbar {...defaultProps} onExtract={onExtract} />,
 		);
-		const btn = getButtonByIcon(container, "lucide-download");
+		const gridTools = screen.getByRole("group", { name: "Grid tools" });
+		const btn = within(gridTools).getByRole("button", { name: "Extract" });
 		fireEvent.click(btn);
 		expect(onExtract).toHaveBeenCalledTimes(1);
 	});
 
 	it("calls onFilterToggle when Filter is clicked", () => {
 		const onFilterToggle = vi.fn();
-		const { container } = renderWithProvider(
+		renderWithProvider(
 			<ArchiveToolbar {...defaultProps} onFilterToggle={onFilterToggle} />,
 		);
-		const btn = getButtonByIcon(container, "lucide-filter");
+		const gridTools = screen.getByRole("group", { name: "Grid tools" });
+		const btn = within(gridTools).getByRole("button", {
+			name: "Toggle filters",
+		});
 		fireEvent.click(btn);
 		expect(onFilterToggle).toHaveBeenCalledTimes(1);
+	});
+
+	it("groups Extract, Toggle filters, and Layout arrangement in order inside the right-hand Grid tools capsule", () => {
+		const { container } = renderWithProvider(
+			<ArchiveToolbar {...defaultProps} />,
+		);
+
+		const groups = screen.getAllByRole("group", { name: "Grid tools" });
+		expect(groups).toHaveLength(1);
+		const gridTools = groups[0];
+
+		const buttons = within(gridTools).getAllByRole("button");
+		expect(buttons.map((btn) => btn.getAttribute("aria-label"))).toEqual([
+			"Extract",
+			"Toggle filters",
+			"Layout arrangement",
+		]);
+
+		const toolbarRoot = container.firstElementChild;
+		const leftCluster = toolbarRoot?.firstElementChild;
+		const rightCluster = toolbarRoot?.lastElementChild;
+		expect(leftCluster).not.toBe(rightCluster);
+		expect(rightCluster).toContainElement(gridTools);
+		for (const btn of buttons) {
+			expect(leftCluster).not.toContainElement(btn);
+		}
+
+		expect(gridTools.previousElementSibling).toHaveTextContent("VIN");
+		expect(gridTools.previousElementSibling).toHaveTextContent("Lines");
+		const deleteButton = screen.getByRole("button", { name: "Delete" });
+		expect(gridTools.nextElementSibling).toBe(deleteButton);
+	});
+
+	it("opens the Layout arrangement menu and shows Save Layout confirmation when dirty", async () => {
+		const user = userEvent.setup();
+		const { rerender } = renderWithProvider(
+			<ArchiveToolbar {...defaultProps} />,
+		);
+
+		const gridTools = screen.getByRole("group", { name: "Grid tools" });
+		const saveButton = within(gridTools).getByRole("button", {
+			name: "Layout arrangement",
+		});
+		await user.click(saveButton);
+
+		const saveCurrentClean = await screen.findByRole("menuitem", {
+			name: /Save Current Layout/i,
+		});
+		const saveDefaultClean = screen.getByRole("menuitem", {
+			name: /Save as Default/i,
+		});
+		const resetItem = screen.getByRole("menuitem", {
+			name: /Reset to Default/i,
+		});
+		expect(saveCurrentClean).toHaveAttribute("aria-disabled", "true");
+		expect(saveDefaultClean).toHaveAttribute("aria-disabled", "true");
+		expect(resetItem).not.toHaveAttribute("aria-disabled", "true");
+
+		await user.keyboard("{Escape}");
+		useAppStore.setState({ dirtyLayouts: { archive: true } });
+		rerender(
+			<TooltipProvider>
+				<ArchiveToolbar {...defaultProps} />
+			</TooltipProvider>,
+		);
+
+		await user.click(
+			within(screen.getByRole("group", { name: "Grid tools" })).getByRole(
+				"button",
+				{ name: "Layout arrangement" },
+			),
+		);
+		const saveCurrentDirty = await screen.findByRole("menuitem", {
+			name: /Save Current Layout/i,
+		});
+		expect(saveCurrentDirty).not.toHaveAttribute("aria-disabled", "true");
+		await user.click(saveCurrentDirty);
+
+		expect(await screen.findByText("Save Layout?")).toBeInTheDocument();
+	});
+
+	it("keeps Grid tools enabled when selectedRows is empty", () => {
+		renderWithProvider(<ArchiveToolbar {...defaultProps} selectedRows={[]} />);
+
+		const gridTools = screen.getByRole("group", { name: "Grid tools" });
+		for (const btn of within(gridTools).getAllByRole("button")) {
+			expect(btn).toBeEnabled();
+		}
 	});
 
 	it("calls onReorder when Reorder button is clicked", () => {
