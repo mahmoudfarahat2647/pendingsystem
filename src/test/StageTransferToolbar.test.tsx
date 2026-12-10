@@ -228,7 +228,6 @@ const toolbarCases: ToolbarTestCase[] = [
 		element: <MainSheetToolbar {...mainSheetProps} />,
 		expectedIcons: ["calendar", "archive", "snowflake", "phone", "rotate-ccw"],
 		getPrecedingControls: (container) => [
-			getButtonByIcon(container, "filter"),
 			getButtonByIcon(container, "circle-check-big"),
 			getButtonByIcon(container, "send"),
 		],
@@ -238,7 +237,7 @@ const toolbarCases: ToolbarTestCase[] = [
 		element: <OrdersToolbar {...ordersProps} />,
 		expectedIcons: ["archive", "snowflake", "calendar", "phone"],
 		getPrecedingControls: (container) => [
-			getButtonByIcon(container, "filter"),
+			getButtonByIcon(container, "pencil"),
 			getButtonByIcon(container, "circle-check-big"),
 		],
 	},
@@ -246,10 +245,7 @@ const toolbarCases: ToolbarTestCase[] = [
 		name: "Freeze",
 		element: <FreezeToolbar {...freezeProps} />,
 		expectedIcons: ["move-right"],
-		getPrecedingControls: (container) => [
-			getButtonByIcon(container, "filter"),
-			getButtonByIcon(container, "save"),
-		],
+		getPrecedingControls: () => [],
 	},
 	{
 		name: "Call List",
@@ -262,7 +258,7 @@ const toolbarCases: ToolbarTestCase[] = [
 			"file-check",
 		],
 		getPrecedingControls: (container) => [
-			getButtonByIcon(container, "filter"),
+			getButtonByIcon(container, "tag"),
 			getButtonByIcon(container, "circle-check-big"),
 		],
 	},
@@ -277,8 +273,8 @@ const toolbarCases: ToolbarTestCase[] = [
 			"file-check",
 		],
 		getPrecedingControls: (container) => [
-			getButtonByIcon(container, "filter"),
-			getButtonByIcon(container, "save"),
+			getButtonByIcon(container, "tag"),
+			getButtonByIcon(container, "circle-check-big"),
 		],
 	},
 	{
@@ -286,8 +282,6 @@ const toolbarCases: ToolbarTestCase[] = [
 		element: <ArchiveToolbar {...archiveProps} />,
 		expectedIcons: ["rotate-ccw", "calendar", "file-check"],
 		getPrecedingControls: (container) => [
-			getButtonByIcon(container, "filter"),
-			getButtonByIcon(container, "save"),
 			getButtonByIcon(container, "circle-check-big"),
 		],
 	},
