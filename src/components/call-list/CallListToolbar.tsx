@@ -16,6 +16,7 @@ import { GridToolsCapsule } from "@/components/shared/GridToolsCapsule";
 import { MoveToMainButton } from "@/components/shared/MoveToMainButton";
 import { RowValueFilter } from "@/components/shared/RowValueFilter";
 import { SelectAllByVinButton } from "@/components/shared/SelectAllByVinButton";
+import { SelectionToolsBadge } from "@/components/shared/SelectionToolsBadge";
 import { StageTransferBadge } from "@/components/shared/StageTransferBadge";
 import { ToolbarBadge } from "@/components/shared/ToolbarBadge";
 import { Button } from "@/components/ui/button";
@@ -276,11 +277,13 @@ export function CallListToolbar({
 			</div>
 
 			<div className="flex flex-nowrap items-center gap-1.5 ml-auto shrink-0">
-				<CopyForEmailButton rows={copyForEmailRows} />
-				<SelectAllByVinButton
-					onSelectAllByVin={onSelectAllByVin}
-					isDisabled={isSelectAllByVinDisabled}
-				/>
+				<SelectionToolsBadge>
+					<CopyForEmailButton rows={copyForEmailRows} />
+					<SelectAllByVinButton
+						onSelectAllByVin={onSelectAllByVin}
+						isDisabled={isSelectAllByVinDisabled}
+					/>
+				</SelectionToolsBadge>
 				<CallCustomerCounter rows={rowData} />
 				<GridToolsCapsule
 					onExtract={onExtract}

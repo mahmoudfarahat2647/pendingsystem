@@ -43,6 +43,7 @@ Cross-cutting application shell, navigation, global search, grid column configur
 - `[MoveToMainButton.tsx:MoveToMainButton]`: Icon action button for moving eligible rows to Main Sheet.
 - `[CopyForEmailButton.tsx:CopyForEmailButton]`: Copies `EmailTableRow[]` as both `text/html` and `text/plain` via `ClipboardItem` and `buildEmailTableClipboard`.
 - `[SelectAllByVinButton.tsx:SelectAllByVinButton]`: Icon button triggering VIN-grouped row selection.
+- `[SelectionToolsBadge.tsx:SelectionToolsBadge]`: `ToolbarBadge` pill grouping `CopyForEmailButton` and `SelectAllByVinButton` on stage toolbars.
 - `[LayoutSaveButton.tsx:LayoutSaveButton]`: Column layout dropdown (`Save Current Layout` with confirmation popover, `Save as Default`, `Reset to Default`).
 - `[RowValueFilter.tsx:RowValueFilter]`: Multi-select chip combobox filter backed by `RowValueFilterOption[]`.
 - `[EditableSelect.tsx:EditableSelect]`: Searchable combobox supporting inline option creation and deletion (excluding `protectedOptions`).

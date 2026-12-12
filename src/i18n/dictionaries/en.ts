@@ -22,6 +22,7 @@ export const en = {
 		close: "Close",
 		stageTransferActions: "Stage transfer actions",
 		printAndLabelActions: "Print and label actions",
+		selectionToolsActions: "Copy and selection actions",
 	},
 	sidebar: {
 		mainNavigation: "Main navigation",

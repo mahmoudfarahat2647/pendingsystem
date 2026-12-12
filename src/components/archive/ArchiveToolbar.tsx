@@ -6,6 +6,7 @@ import { CopyForEmailButton } from "@/components/shared/CopyForEmailButton";
 import { GridToolsCapsule } from "@/components/shared/GridToolsCapsule";
 import { MoveToMainButton } from "@/components/shared/MoveToMainButton";
 import { SelectAllByVinButton } from "@/components/shared/SelectAllByVinButton";
+import { SelectionToolsBadge } from "@/components/shared/SelectionToolsBadge";
 import { StageTransferBadge } from "@/components/shared/StageTransferBadge";
 import { VINLineCounter } from "@/components/shared/VINLineCounter";
 import { Button } from "@/components/ui/button";
@@ -157,11 +158,13 @@ export function ArchiveToolbar({
 			</div>
 
 			<div className="flex flex-nowrap items-center gap-1.5 ml-auto shrink-0">
-				<CopyForEmailButton rows={copyForEmailRows} />
-				<SelectAllByVinButton
-					onSelectAllByVin={onSelectAllByVin}
-					isDisabled={isSelectAllByVinDisabled}
-				/>
+				<SelectionToolsBadge>
+					<CopyForEmailButton rows={copyForEmailRows} />
+					<SelectAllByVinButton
+						onSelectAllByVin={onSelectAllByVin}
+						isDisabled={isSelectAllByVinDisabled}
+					/>
+				</SelectionToolsBadge>
 				<VINLineCounter rows={rowData} />
 				<GridToolsCapsule
 					onExtract={onExtract}
