@@ -17,6 +17,7 @@ import {
 	Trash2,
 } from "lucide-react";
 import { CopyForEmailButton } from "@/components/shared/CopyForEmailButton";
+import { CopySelectBadge } from "@/components/shared/CopySelectBadge";
 import { GridToolsCapsule } from "@/components/shared/GridToolsCapsule";
 import { PrintLabelBadge } from "@/components/shared/PrintLabelBadge";
 import { SelectAllByVinButton } from "@/components/shared/SelectAllByVinButton";
@@ -387,11 +388,13 @@ export const OrdersToolbar = ({
 				className="flex flex-nowrap items-center gap-1.5 ml-auto shrink-0"
 				suppressHydrationWarning={true}
 			>
-				<CopyForEmailButton rows={copyForEmailRows} />
-				<SelectAllByVinButton
-					onSelectAllByVin={onSelectAllByVin}
-					isDisabled={isSelectAllByVinDisabled}
-				/>
+				<CopySelectBadge>
+					<CopyForEmailButton rows={copyForEmailRows} />
+					<SelectAllByVinButton
+						onSelectAllByVin={onSelectAllByVin}
+						isDisabled={isSelectAllByVinDisabled}
+					/>
+				</CopySelectBadge>
 				<VINLineCounter rows={rowData} />
 				<GridToolsCapsule
 					onExtract={onExtract}

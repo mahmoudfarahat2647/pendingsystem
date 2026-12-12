@@ -5,6 +5,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import type { GridApi } from "ag-grid-community";
 import type { ComponentProps, ReactElement } from "react";
@@ -341,6 +342,27 @@ describe("Copy for Email toolbars", () => {
 		const neighbour = copyButton.nextElementSibling;
 		expect(neighbour).not.toBeNull();
 		expect(neighbour?.querySelector(leftOfIcon)).not.toBeNull();
+	});
+
+	it.each(
+		toolbarCases.filter(({ name }) => name !== "Global Search"),
+	)("$name groups Copy for Email and Select all by VIN in one toolbar badge", ({
+		element,
+	}) => {
+		renderWithProvider(element);
+
+		const group = screen.getByRole("group", {
+			name: "Copy and select actions",
+		});
+		expect(group).toHaveClass("rounded-full");
+		expect(
+			within(group).getByRole("button", { name: "Copy for Email" }),
+		).toBeInTheDocument();
+		expect(
+			within(group).getByRole("button", {
+				name: "Select all rows for this VIN",
+			}),
+		).toBeInTheDocument();
 	});
 
 	it.each(
