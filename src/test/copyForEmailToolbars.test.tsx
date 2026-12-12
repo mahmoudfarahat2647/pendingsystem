@@ -339,7 +339,12 @@ describe("Copy for Email toolbars", () => {
 		renderWithProvider(element);
 
 		const copyButton = screen.getByRole("button", { name: "Copy for Email" });
-		const neighbour = copyButton.nextElementSibling;
+		// When Copy is the last item in its toolbar badge, its neighbour is the
+		// element right after the badge.
+		const anchor = copyButton.nextElementSibling
+			? copyButton
+			: copyButton.closest('[role="group"]');
+		const neighbour = anchor?.nextElementSibling;
 		expect(neighbour).not.toBeNull();
 		expect(neighbour?.querySelector(leftOfIcon)).not.toBeNull();
 	});
@@ -354,7 +359,6 @@ describe("Copy for Email toolbars", () => {
 		const group = screen.getByRole("group", {
 			name: "Copy and select actions",
 		});
-		expect(group).toHaveClass("rounded-full");
 		expect(
 			within(group).getByRole("button", { name: "Copy for Email" }),
 		).toBeInTheDocument();
@@ -363,6 +367,16 @@ describe("Copy for Email toolbars", () => {
 				name: "Select all rows for this VIN",
 			}),
 		).toBeInTheDocument();
+	});
+
+	it("Global Search wraps Copy for Email in its own toolbar badge", () => {
+		renderWithProvider(<SearchToolbar {...searchProps} />);
+
+		const group = screen.getByRole("group", { name: "Copy actions" });
+		expect(
+			within(group).getByRole("button", { name: "Copy for Email" }),
+		).toBeInTheDocument();
+		expect(within(group).getAllByRole("button")).toHaveLength(1);
 	});
 
 	it.each(

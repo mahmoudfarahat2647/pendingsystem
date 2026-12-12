@@ -21,6 +21,7 @@ import {
 	SEARCH_SOURCES,
 	type SearchSource,
 } from "@/components/shared/search/searchSources";
+import { ToolbarBadge } from "@/components/shared/ToolbarBadge";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -106,7 +107,7 @@ export const SearchToolbar = ({
 	onCompanyFilterClear,
 	gridApi,
 }: SearchToolbarProps) => {
-	const { t } = useT();
+	const { t, lang } = useT();
 	const copyForEmailRows = useCopyForEmailRows(selectedRows, gridApi);
 	const isReserveDisabled = selectedCount === 0;
 	const isStageActionDisabled = selectedCount === 0 || !isSameSource;
@@ -429,7 +430,9 @@ export const SearchToolbar = ({
 			</div>
 
 			<div className="flex flex-wrap items-center gap-2 ml-auto shrink-0">
-				<CopyForEmailButton rows={copyForEmailRows} />
+				<ToolbarBadge label={t("common.copyActions")} lang={lang}>
+					<CopyForEmailButton rows={copyForEmailRows} />
+				</ToolbarBadge>
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<Button
