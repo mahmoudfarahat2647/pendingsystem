@@ -16,6 +16,7 @@ import {
 	Unlock,
 } from "lucide-react";
 import { CopyForEmailButton } from "@/components/shared/CopyForEmailButton";
+import { CopySelectBadge } from "@/components/shared/CopySelectBadge";
 import { GridToolsCapsule } from "@/components/shared/GridToolsCapsule";
 import { PrintLabelBadge } from "@/components/shared/PrintLabelBadge";
 import { SelectAllByVinButton } from "@/components/shared/SelectAllByVinButton";
@@ -350,11 +351,13 @@ export const MainSheetToolbar = ({
 			</div>
 
 			<div className="flex flex-nowrap items-center gap-2 ml-auto shrink-0">
-				<CopyForEmailButton rows={copyForEmailRows} />
-				<SelectAllByVinButton
-					onSelectAllByVin={onSelectAllByVin}
-					isDisabled={isSelectAllByVinDisabled}
-				/>
+				<CopySelectBadge>
+					<CopyForEmailButton rows={copyForEmailRows} />
+					<SelectAllByVinButton
+						onSelectAllByVin={onSelectAllByVin}
+						isDisabled={isSelectAllByVinDisabled}
+					/>
+				</CopySelectBadge>
 				<VINLineCounter rows={rowData} />
 				<GridToolsCapsule
 					onExtract={onExtract}

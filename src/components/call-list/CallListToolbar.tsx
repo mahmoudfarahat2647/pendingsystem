@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { CallCustomerCounter } from "@/components/shared/CallCustomerCounter";
 import { CopyForEmailButton } from "@/components/shared/CopyForEmailButton";
+import { CopySelectBadge } from "@/components/shared/CopySelectBadge";
 import { GridToolsCapsule } from "@/components/shared/GridToolsCapsule";
 import { MoveToMainButton } from "@/components/shared/MoveToMainButton";
 import { RowValueFilter } from "@/components/shared/RowValueFilter";
@@ -276,11 +277,13 @@ export function CallListToolbar({
 			</div>
 
 			<div className="flex flex-nowrap items-center gap-1.5 ml-auto shrink-0">
-				<CopyForEmailButton rows={copyForEmailRows} />
-				<SelectAllByVinButton
-					onSelectAllByVin={onSelectAllByVin}
-					isDisabled={isSelectAllByVinDisabled}
-				/>
+				<CopySelectBadge>
+					<CopyForEmailButton rows={copyForEmailRows} />
+					<SelectAllByVinButton
+						onSelectAllByVin={onSelectAllByVin}
+						isDisabled={isSelectAllByVinDisabled}
+					/>
+				</CopySelectBadge>
 				<CallCustomerCounter rows={rowData} />
 				<GridToolsCapsule
 					onExtract={onExtract}

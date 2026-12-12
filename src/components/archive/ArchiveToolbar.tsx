@@ -3,6 +3,7 @@
 import type { GridApi } from "ag-grid-community";
 import { Calendar, CheckCircle, RotateCcw, Trash2 } from "lucide-react";
 import { CopyForEmailButton } from "@/components/shared/CopyForEmailButton";
+import { CopySelectBadge } from "@/components/shared/CopySelectBadge";
 import { GridToolsCapsule } from "@/components/shared/GridToolsCapsule";
 import { MoveToMainButton } from "@/components/shared/MoveToMainButton";
 import { SelectAllByVinButton } from "@/components/shared/SelectAllByVinButton";
@@ -157,11 +158,13 @@ export function ArchiveToolbar({
 			</div>
 
 			<div className="flex flex-nowrap items-center gap-1.5 ml-auto shrink-0">
-				<CopyForEmailButton rows={copyForEmailRows} />
-				<SelectAllByVinButton
-					onSelectAllByVin={onSelectAllByVin}
-					isDisabled={isSelectAllByVinDisabled}
-				/>
+				<CopySelectBadge>
+					<CopyForEmailButton rows={copyForEmailRows} />
+					<SelectAllByVinButton
+						onSelectAllByVin={onSelectAllByVin}
+						isDisabled={isSelectAllByVinDisabled}
+					/>
+				</CopySelectBadge>
 				<VINLineCounter rows={rowData} />
 				<GridToolsCapsule
 					onExtract={onExtract}
