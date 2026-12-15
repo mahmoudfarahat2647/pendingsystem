@@ -342,6 +342,13 @@ After major changes, update this file (`CLAUDE.md`). Keep it up-to-date with the
 - For bug-review and adversarial review workflows: verify each finding is a real issue in the current codebase before proposing any fix. Do not propose fixes for unreachable code, dead paths, or already-compensated issues.
 - After any code edit, run `pnpm run type-check` and `pnpm run lint` on the changed files before declaring the task done. Both must pass cleanly.
 
+### Working Rules
+
+- Ask when the request is ambiguous: list the readings and ask before writing code. Never ship a guess as fact.
+- Stay in scope: touch only what the task names. No drive-by edits, renames, or cleanups in neighboring code, even outside a formal refactor.
+- Prefer the repo's existing libraries and helpers over adding a new dependency.
+- When the user corrects you on something likely to recur, add the lesson to this file in one line.
+
 ### Issue delivery workflow (spec → debate → delegate → debate review → merge)
 
 The standard flow for taking a GitHub issue to `main` (first used on `#332`):
