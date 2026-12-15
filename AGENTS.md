@@ -346,6 +346,13 @@ When performing any refactor, optimization, or code cleanup:
 - When presenting approaches, offer 2-3 concise options with trade-offs and wait for the user to choose before deep-diving.
 - If asked to save a general plan, write it to a `.md` file in the project root and stop before implementation. If implementing from an Obsidian spec, plans belong in `docs/superpowers/plans/`.
 
+### Working Rules
+
+- Ask when the request is ambiguous: list the readings and ask before writing code. Never ship a guess as fact.
+- Stay in scope: touch only what the task names. No drive-by edits, renames, or cleanups in neighboring code, even outside a formal refactor.
+- Prefer the repo's existing libraries and helpers over adding a new dependency.
+- When the user corrects you on something likely to recur, add the lesson to this file in one line.
+
 ## Deprecated Commands
 
 The following slash commands are deprecated. Do not suggest or invoke them:
