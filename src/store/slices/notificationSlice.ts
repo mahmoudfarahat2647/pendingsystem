@@ -156,8 +156,13 @@ export const createNotificationSlice: StateCreator<
 				}
 			}
 
-			// Check Warranty Expiration
-			if (row.endWarranty) {
+			// Check Warranty Expiration — archived/frozen rows can be here because of
+			// a due reminder, but warranty alerts stay off for them.
+			if (
+				row.endWarranty &&
+				row.stage !== "archive" &&
+				row.stage !== "freeze"
+			) {
 				const endDate = new Date(row.endWarranty);
 				if (!Number.isNaN(endDate.getTime())) {
 					const diffTime = endDate.getTime() - now.getTime();
