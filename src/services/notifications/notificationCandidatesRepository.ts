@@ -60,11 +60,11 @@ function dedupeById(
 export function createNotificationCandidatesRepository(
 	db: ReturnType<typeof createServiceClient> = createServiceClient(),
 ) {
-	// --- Reminders: any active-work order (neither archived nor frozen) with
-	// an uncompleted reminder due within the next minute (the +1min covers
-	// the client mapper's minute-truncated local time comparison). Frozen
-	// rows are excluded exactly like archived rows: freeze pauses a row, so
-	// it must not surface as actionable work. Two-step so the candidacy filter
+	// --- Reminders: any order, in every stage including archive and freeze,
+	// with an uncompleted reminder due within the next minute (the +1min covers
+	// the client mapper's minute-truncated local time comparison). Do not add a
+	// stage filter here: a parked or archived row's reminder must still fire.
+	// Two-step so the candidacy filter
 	// never shapes the embed returned for mapping (see comment above
 	// CANDIDATE_SELECT): the first query only finds which orders qualify, the
 	// second re-fetches them with the FULL unfiltered order_reminders embed.
@@ -75,8 +75,6 @@ export function createNotificationCandidatesRepository(
 		const reminderIdsQuery = await db
 			.from("orders")
 			.select("id, order_reminders!inner(id)")
-			.neq("stage", "archive")
-			.neq("stage", "freeze")
 			.not("order_reminders.is_completed", "eq", true)
 			.lte("order_reminders.remind_at", reminderCutoff)
 			.order("created_at", { ascending: true })

@@ -254,13 +254,20 @@ describe("notificationCandidatesRepository", () => {
 			(c: { method: string }) => c.method === "not",
 		);
 		expect(notCall.args).toEqual(["order_reminders.is_completed", "eq", true]);
-		// Frozen rows are paused work and must be excluded exactly like
-		// archived rows — from both the reminder and warranty candidacy scans.
-		const reminderNeqArgs = reminderIdsBuilder.__calls
-			.filter((c: { method: string }) => c.method === "neq")
-			.map((c: { args: unknown[] }) => c.args);
-		expect(reminderNeqArgs).toContainEqual(["stage", "archive"]);
-		expect(reminderNeqArgs).toContainEqual(["stage", "freeze"]);
+		// Reminders fire in every stage, including Archive and Freeze.
+		const stageFilters = reminderIdsBuilder.__calls.filter(
+			(c: { args: unknown[] }) => c.args[0] === "stage",
+		);
+		expect(stageFilters).toEqual([]);
+
+		// System time is 2026-05-20T12:00:00Z, plus the 60s allowance.
+		const lteCall = reminderIdsBuilder.__calls.find(
+			(c: { method: string }) => c.method === "lte",
+		);
+		expect(lteCall.args).toEqual([
+			"order_reminders.remind_at",
+			"2026-05-20T12:01:00.000Z",
+		]);
 	});
 
 	it("excludes both archived and frozen rows from warranty candidacy", async () => {
