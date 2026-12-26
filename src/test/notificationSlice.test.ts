@@ -299,6 +299,76 @@ describe("notificationSlice", () => {
 		});
 	});
 
+	describe("Reminders in every stage", () => {
+		const dueReminder = {
+			date: "2026-03-01",
+			time: "09:00",
+			subject: "Follow up",
+		};
+
+		beforeEach(() => {
+			vi.setSystemTime(new Date("2026-03-01T12:00:00Z"));
+		});
+
+		it.each([
+			"archive",
+			"freeze",
+		] as const)("raises only the reminder for a %s row whose warranty is also about to end", (stage) => {
+			const row = createMockRow("1", "2026-03-10", stage);
+			row.reminder = dueReminder;
+
+			const store = createTestStore([row]);
+			store.getState().checkNotifications();
+
+			expect(store.getState().notifications.map((n) => n.type)).toEqual([
+				"reminder",
+			]);
+		});
+
+		it("raises only the reminder for a row frozen from Booking", () => {
+			const row = createMockRow("1", undefined, "freeze");
+			row.bookingDate = "2026-02-20";
+			row.reminder = dueReminder;
+
+			const store = createTestStore([row]);
+			store.getState().checkNotifications();
+
+			expect(store.getState().notifications.map((n) => n.type)).toEqual([
+				"reminder",
+			]);
+		});
+
+		it("routes a frozen reminder to /freeze", () => {
+			const row = createMockRow("1", undefined, "freeze");
+			row.reminder = dueReminder;
+
+			const store = createTestStore([row]);
+			store.getState().checkNotifications();
+
+			const { notifications } = store.getState();
+			expect(notifications).toHaveLength(1);
+			expect(notifications[0].tabName).toBe("Freeze");
+			expect(notifications[0].path).toBe("/freeze");
+		});
+
+		it("keeps a dismissed reminder dismissed after the row is frozen", () => {
+			const row = createMockRow("1", undefined, "call");
+			row.reminder = dueReminder;
+
+			const store = createTestStore([row]);
+			store.getState().checkNotifications();
+			expect(store.getState().notifications).toHaveLength(1);
+			store.getState().removeNotification(store.getState().notifications[0].id);
+
+			queryClient.setQueryData(NOTIFICATION_CANDIDATES_QUERY_KEY, [
+				{ ...row, stage: "freeze" as OrderStage },
+			]);
+			store.getState().checkNotifications();
+
+			expect(store.getState().notifications).toHaveLength(0);
+		});
+	});
+
 	describe("Reminder Dismissal Logic", () => {
 		it("should not respawn a dismissed notification on next sync", () => {
 			const now = new Date("2026-03-01T12:00:00Z");
