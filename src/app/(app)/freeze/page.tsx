@@ -8,6 +8,7 @@ import {
 	type UnfreezeOrigin,
 } from "@/components/freeze/UnfreezeMoveDialog";
 import { DynamicDataGrid as DataGrid } from "@/components/grid";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { getFreezeColumns } from "@/components/shared/GridConfig";
 import { InfoLabel } from "@/components/shared/InfoLabel";
 import { RowModals } from "@/components/shared/RowModals";
@@ -17,12 +18,14 @@ import { useDraftSession } from "@/hooks/useDraftSession";
 import { useRowModals } from "@/hooks/useRowModals";
 import { useSelectAllByVin } from "@/hooks/useSelectAllByVin";
 import { useSelectedRowsSync } from "@/hooks/useSelectedRowsSync";
+import { useT } from "@/hooks/useT";
 import { exportGridCsv } from "@/lib/ag-grid-helpers";
 import { useAppStore } from "@/store/useStore";
 import type { PendingRow } from "@/types";
 import { useFreezePageActions } from "./useFreezePageActions";
 
 export default function FreezePage() {
+	const { t } = useT();
 	const { data: freezeRowData = [] } = useOrdersQuery("freeze");
 
 	// Draft session for undo/redo
@@ -59,12 +62,14 @@ export default function FreezePage() {
 		"vertical",
 	);
 	const [isMoveDialogOpen, setMoveDialogOpen] = useState(false);
+	const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
-	const { handleUpdateOrder, handleConfirmUnfreeze } = useFreezePageActions({
-		applyCommand,
-		selectedRows,
-		setSelectedRows,
-	});
+	const { handleUpdateOrder, handleConfirmUnfreeze, handleConfirmDelete } =
+		useFreezePageActions({
+			applyCommand,
+			selectedRows,
+			setSelectedRows,
+		});
 
 	// Default "Move to…" destination: the first selected row's previousStage
 	// (the stage it was frozen from). Falls back to "main" when no selected
@@ -134,6 +139,7 @@ export default function FreezePage() {
 				onSelectAllByVin={onSelectAllByVin}
 				isSelectAllByVinDisabled={isSelectAllByVinDisabled}
 				onMoveTo={() => setMoveDialogOpen(true)}
+				onDelete={() => setShowDeleteConfirm(true)}
 				gridApi={gridApi}
 			/>
 
@@ -205,6 +211,17 @@ export default function FreezePage() {
 					handleConfirmUnfreeze(destinationStage);
 					setMoveDialogOpen(false);
 				}}
+			/>
+
+			<ConfirmDialog
+				open={showDeleteConfirm}
+				onOpenChange={setShowDeleteConfirm}
+				onConfirm={handleConfirmDelete}
+				title={t("modals.stageConfirm.recordsDeleteTitle")}
+				description={t("modals.stageConfirm.recordsDeleteDescription", {
+					count: selectedRows.length,
+				})}
+				confirmText={t("modals.stageConfirm.delete")}
 			/>
 		</div>
 	);

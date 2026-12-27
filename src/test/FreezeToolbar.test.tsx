@@ -40,6 +40,7 @@ const defaultProps: FreezeToolbarProps = {
 	onFilterToggle: vi.fn(),
 	onSelectAllByVin: vi.fn(),
 	isSelectAllByVinDisabled: false,
+	onDelete: vi.fn(),
 };
 
 describe("FreezeToolbar", () => {
@@ -173,5 +174,17 @@ describe("FreezeToolbar", () => {
 		expect(btn).not.toBeDisabled();
 		fireEvent.click(btn);
 		expect(onMoveTo).toHaveBeenCalledTimes(1);
+	});
+
+	it("disables Delete when no rows are selected", () => {
+		renderWithProvider(<FreezeToolbar {...defaultProps} selectedRows={[]} />);
+		expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+	});
+
+	it("calls onDelete when Delete is clicked with a selection", () => {
+		const onDelete = vi.fn();
+		renderWithProvider(<FreezeToolbar {...defaultProps} onDelete={onDelete} />);
+		fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+		expect(onDelete).toHaveBeenCalledTimes(1);
 	});
 });

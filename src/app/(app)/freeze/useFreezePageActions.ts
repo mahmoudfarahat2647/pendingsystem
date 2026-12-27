@@ -4,6 +4,7 @@ import type React from "react";
 import { useCallback } from "react";
 import { toast } from "sonner";
 import type { OrderStage } from "@/domain/order/orderStage";
+import { getSelectedIds } from "@/domain/order/orderWorkflow";
 import {
 	buildReleaseAuthorization,
 	getQualifyingChassis,
@@ -91,8 +92,18 @@ export function useFreezePageActions(params: {
 		[applyCommand, requestCallRelease, selectedRows, setSelectedRows],
 	);
 
+	const handleConfirmDelete = async () => {
+		applyCommand({
+			type: "deleteRows",
+			ids: getSelectedIds(selectedRows),
+		});
+		setSelectedRows?.([]);
+		toast.success("Row(s) deleted");
+	};
+
 	return {
 		handleUpdateOrder,
 		handleConfirmUnfreeze,
+		handleConfirmDelete,
 	};
 }

@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import FreezePage from "@/app/(app)/freeze/page";
 import type { UnfreezeMoveDialogProps } from "@/components/freeze/UnfreezeMoveDialog";
@@ -39,7 +39,7 @@ vi.mock("@/components/freeze/UnfreezeMoveDialog", async () => {
 
 const mockFreezeRows: PendingRow[] = [
 	PendingRowSchema.parse({
-		id: "freeze-row-1",
+		id: "11111111-1111-4111-8111-111111111111",
 		stage: "freeze",
 		vin: "VIN-FREEZE-001",
 		customerName: "Frozen Customer",
@@ -53,7 +53,7 @@ const mockFreezeRows: PendingRow[] = [
 		frozenAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
 	}),
 	PendingRowSchema.parse({
-		id: "freeze-row-2",
+		id: "22222222-2222-4222-8222-222222222222",
 		stage: "freeze",
 		vin: "VIN-FREEZE-002",
 		customerName: "Frozen Customer 2",
@@ -68,7 +68,7 @@ const mockFreezeRows: PendingRow[] = [
 		frozenAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
 	}),
 	PendingRowSchema.parse({
-		id: "freeze-row-3",
+		id: "33333333-3333-4333-8333-333333333333",
 		stage: "freeze",
 		vin: "VIN-FREEZE-003",
 		customerName: "Frozen Customer 3",
@@ -151,6 +151,49 @@ describe("FreezePage", () => {
 		expect(actionsCol).toBeDefined();
 		expect(actionsCol?.headerName).toBe("ACTIONS");
 		expect(actionsCol?.field).toBeUndefined();
+	});
+
+	describe("Delete", () => {
+		const openDeleteDialog = async () => {
+			render(
+				<QueryClientProvider client={queryClient}>
+					<TooltipProvider>
+						<FreezePage />
+					</TooltipProvider>
+				</QueryClientProvider>,
+			);
+			act(() => {
+				mockGridProps.props?.onSelectionChange?.([rowFromCall, rowFromBooking]);
+			});
+			fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+			return within(await screen.findByRole("dialog"));
+		};
+
+		it("deletes the selected rows only after confirmation", async () => {
+			const dialog = await openDeleteDialog();
+			expect(
+				dialog.getByText(
+					"Are you sure you want to delete 2 selected record(s)?",
+				),
+			).toBeInTheDocument();
+			expect(mockApplyCommand).not.toHaveBeenCalled();
+
+			await act(async () => {
+				fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
+			});
+
+			expect(mockApplyCommand).toHaveBeenCalledTimes(1);
+			expect(mockApplyCommand).toHaveBeenCalledWith({
+				type: "deleteRows",
+				ids: [rowFromCall.id, rowFromBooking.id],
+			});
+		});
+
+		it("deletes nothing when cancelled", async () => {
+			const dialog = await openDeleteDialog();
+			fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+			expect(mockApplyCommand).not.toHaveBeenCalled();
+		});
 	});
 
 	describe("Move to… origin derivation", () => {

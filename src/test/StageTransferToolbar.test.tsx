@@ -123,6 +123,7 @@ const freezeProps: ComponentProps<typeof FreezeToolbar> = {
 	onSelectAllByVin: vi.fn(),
 	isSelectAllByVinDisabled: false,
 	onMoveTo: vi.fn(),
+	onDelete: vi.fn(),
 };
 
 const callListProps: ComponentProps<typeof CallListToolbar> = {
