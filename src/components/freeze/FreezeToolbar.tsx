@@ -1,7 +1,7 @@
 "use client";
 
 import type { GridApi } from "ag-grid-community";
-import { MoveRight } from "lucide-react";
+import { MoveRight, Trash2 } from "lucide-react";
 import { CopyForEmailButton } from "@/components/shared/CopyForEmailButton";
 import { CopySelectBadge } from "@/components/shared/CopySelectBadge";
 import { GridToolsCapsule } from "@/components/shared/GridToolsCapsule";
@@ -30,6 +30,7 @@ export interface FreezeToolbarProps {
 	isSelectAllByVinDisabled: boolean;
 	/** Opens the "Move to…" unfreeze picker for the current selection. */
 	onMoveTo?: () => void;
+	onDelete: () => void;
 	gridApi?: GridApi | null;
 }
 
@@ -41,6 +42,7 @@ export function FreezeToolbar({
 	onSelectAllByVin,
 	isSelectAllByVinDisabled,
 	onMoveTo,
+	onDelete,
 	gridApi,
 }: FreezeToolbarProps) {
 	const { isDirty, isPositionDirty, saveLayout, saveAsDefault, resetLayout } =
@@ -86,6 +88,21 @@ export function FreezeToolbar({
 					onSaveAsDefault={saveAsDefault}
 					onReset={resetLayout}
 				/>
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							size="icon"
+							variant="ghost"
+							aria-label="Delete"
+							className="text-red-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 h-8 w-8"
+							onClick={onDelete}
+							disabled={selectedRows.length === 0}
+						>
+							<Trash2 className="h-3.5 w-3.5" />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>Delete</TooltipContent>
+				</Tooltip>
 			</div>
 		</div>
 	);

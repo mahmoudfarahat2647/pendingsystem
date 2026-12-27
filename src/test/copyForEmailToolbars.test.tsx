@@ -245,6 +245,7 @@ const freezeProps: ComponentProps<typeof FreezeToolbar> = {
 	onFilterToggle: vi.fn(),
 	onSelectAllByVin: vi.fn(),
 	isSelectAllByVinDisabled: false,
+	onDelete: vi.fn(),
 };
 
 const searchProps: ComponentProps<typeof SearchToolbar> = {
