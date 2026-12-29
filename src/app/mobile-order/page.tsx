@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ALLOWED_COMPANIES } from "@/domain/order/constants";
 import { useAppSettingsQuery } from "@/hooks/queries/useAppSettingsQuery";
+import { matchExistingOption } from "@/lib/matchExistingOption";
 import {
 	MOBILE_PART_DESCRIPTION_MAX_LENGTH,
 	type MobileQuickOrderPayload,
@@ -75,10 +76,12 @@ export default function MobileOrderPage() {
 		}
 
 		const resolvedModel =
-			fields.model === "__custom__" ? customModel.trim() : fields.model;
+			fields.model === "__custom__"
+				? matchExistingOption(customModel, models)
+				: fields.model;
 		const resolvedRepair =
 			fields.repairSystem === "__custom__"
-				? customRepair.trim()
+				? matchExistingOption(customRepair, repairSystems)
 				: fields.repairSystem;
 
 		const payload: Omit<MobileQuickOrderPayload, "parts"> & {
