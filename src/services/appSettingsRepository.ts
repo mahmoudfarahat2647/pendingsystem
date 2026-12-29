@@ -1,61 +1,66 @@
+import {
+	applyOptionListEdit,
+	type OptionListEdit,
+} from "@/domain/app-settings/optionList";
 import { createServiceClient } from "@/lib/supabase-admin";
 import { mapKeysToCamel } from "@/lib/utils";
-import type { AppSettingsPatch } from "@/schemas/appSettings.schema";
+import { MAX_OPTIONS_PER_LIST } from "@/schemas/appSettings.schema";
 import type { AppSettings } from "@/services/appSettingsService";
 
-const PROTECTED_REPAIR_SYSTEMS = ["ضمان"];
+const LIST_COLUMNS = {
+	models: "models",
+	repairSystems: "repair_systems",
+	requesters: "requesters",
+} as const;
 
-/**
- * Merges a validated PATCH payload against the protected repair-systems
- * invariant and maps it onto the `app_settings` table's snake_case update
- * payload. Kept separate from the Supabase call so the merge/mapping logic
- * can be unit tested without a database.
- */
-export function applyAppSettingsPatch(
-	patch: AppSettingsPatch,
-): Record<string, unknown> {
-	let effectivePatch = patch;
+const MAX_ATTEMPTS = 5;
 
-	if (effectivePatch.repairSystems !== undefined) {
-		const current = effectivePatch.repairSystems;
-		const missing = PROTECTED_REPAIR_SYSTEMS.filter(
-			(s) => !current.includes(s),
-		);
-		if (missing.length > 0) {
-			effectivePatch = {
-				...effectivePatch,
-				repairSystems: [...current, ...missing],
-			};
-		}
+export class OptionListFullError extends Error {
+	constructor() {
+		super(`This list already has ${MAX_OPTIONS_PER_LIST} options`);
+		this.name = "OptionListFullError";
 	}
-
-	const updatePayload: Record<string, unknown> = {
-		updated_at: new Date().toISOString(),
-	};
-	if (effectivePatch.models !== undefined)
-		updatePayload.models = effectivePatch.models;
-	if (effectivePatch.repairSystems !== undefined)
-		updatePayload.repair_systems = effectivePatch.repairSystems;
-	if (effectivePatch.requesters !== undefined)
-		updatePayload.requesters = effectivePatch.requesters;
-
-	return updatePayload;
 }
 
+/**
+ * Applies one option edit to the list as it is stored now, so options added or
+ * removed by other users are kept. The write only matches while `updated_at` is
+ * unchanged since the read; if someone else saved in between, it is retried
+ * against their version.
+ */
 export async function updateAppSettings(
-	patch: AppSettingsPatch,
+	edit: OptionListEdit,
 ): Promise<AppSettings> {
-	const updatePayload = applyAppSettingsPatch(patch);
-
 	const supabase = createServiceClient();
-	const { data, error } = await supabase
-		.from("app_settings")
-		.update(updatePayload)
-		.eq("id", 1)
-		.select("models, repair_systems, requesters")
-		.single();
+	const column = LIST_COLUMNS[edit.list];
 
-	if (error) throw new Error(error.message);
+	for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+		const { data: current, error: readError } = await supabase
+			.from("app_settings")
+			.select("models, repair_systems, requesters, updated_at")
+			.eq("id", 1)
+			.single();
+		if (readError) throw new Error(readError.message);
 
-	return mapKeysToCamel<AppSettings>(data as Record<string, unknown>);
+		const options = applyOptionListEdit(current[column] as string[], edit);
+		if (edit.action === "add" && options.length > MAX_OPTIONS_PER_LIST)
+			throw new OptionListFullError();
+
+		// Always later than the version read, so no two versions share a value
+		// even if server clocks disagree.
+		const updatedAt = new Date(
+			Math.max(Date.now(), Date.parse(current.updated_at) + 1),
+		).toISOString();
+		const { data: saved, error: writeError } = await supabase
+			.from("app_settings")
+			.update({ [column]: options, updated_at: updatedAt })
+			.eq("id", 1)
+			.eq("updated_at", current.updated_at)
+			.select("models, repair_systems, requesters")
+			.maybeSingle();
+		if (writeError) throw new Error(writeError.message);
+		if (saved) return mapKeysToCamel<AppSettings>(saved);
+	}
+
+	throw new Error(`app_settings kept changing after ${MAX_ATTEMPTS} attempts`);
 }

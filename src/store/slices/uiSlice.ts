@@ -3,8 +3,6 @@ import { normalizeVin } from "@/domain/order/orderWorkflow";
 import { generateId } from "@/lib/utils";
 import type { CombinedStore, UIActions, UIState } from "../types";
 
-export const PROTECTED_REPAIR_SYSTEMS = ["ضمان"];
-
 // Built-in part-status IDs whose colors are locked — UI must not allow editing these.
 const BUILT_IN_PART_STATUS_IDS = new Set([
 	"no_stats",

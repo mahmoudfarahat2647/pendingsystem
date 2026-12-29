@@ -5,7 +5,7 @@ Zod validation, normalization, and type-inference schemas governing operational 
 
 ## Interface
 - `[index.ts:export *]` — Barrel re-exporting `./form.schema`, `./order.schema`, and `./reportSettings.schema`.
-- `[appSettings.schema.ts:AppSettingsPatchSchema]`, `[appSettings.schema.ts:AppSettingsPatch]` — Bounded option-list patch schema (`models`, `repairSystems`, `requesters`, max 200 items of max 100 chars).
+- `[appSettings.schema.ts:AppSettingsEditSchema]`, `[appSettings.schema.ts:MAX_OPTIONS_PER_LIST]` — Single-option edit schema (`list`: `models` | `repairSystems` | `requesters`, `action`: `add` | `remove`, `option`: max 100 chars) and the 200-entry list cap.
 - `[auth.schema.ts:LoginFormSchema]`, `[auth.schema.ts:LoginFormData]`, `[auth.schema.ts:ForgotPasswordFormSchema]`, `[auth.schema.ts:ForgotPasswordFormData]`, `[auth.schema.ts:ResetPasswordFormSchema]`, `[auth.schema.ts:ResetPasswordFormData]` — Authentication and password-reset form schemas.
 - `[callGroup.schema.ts:CallGroupColorSchema]`, `[callGroup.schema.ts:CallGroupNameSchema]`, `[callGroup.schema.ts:CallGroupIdSchema]`, `[callGroup.schema.ts:CallGroupSchema]`, `[callGroup.schema.ts:CreateCallGroupSchema]`, `[callGroup.schema.ts:UpdateCallGroupSchema]`, `[callGroup.schema.ts:UpdateCallGroupResponseSchema]` (plus inferred `CreateCallGroupInput`, `CreateCallGroupData`, `UpdateCallGroupInput`, `UpdateCallGroupData`, `UpdateCallGroupResponse`) — Call List group validation and API response schemas.
 - `[draftSession.schema.ts:DraftCommandSchema]`, `[draftSession.schema.ts:DraftRecoverySnapshotSchema]` — Structural validation for persisted local draft-session commands and recovery snapshots.

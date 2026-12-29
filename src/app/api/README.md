@@ -4,7 +4,7 @@
 Groups all Next.js App Router HTTP route handlers under `/api/*`, covering Better Auth endpoints, protected application data/settings APIs, public intake/reset/health probes, and cron-authenticated maintenance jobs.
 
 ## Subdirectories & Boundaries
-- `app-settings`: [./app-settings/README.md](./app-settings/README.md) - Protected `PATCH` endpoint for updating singleton application settings (`AppSettingsPatchSchema`).
+- `app-settings`: [./app-settings/README.md](./app-settings/README.md) - Protected `PATCH` endpoint for updating singleton application settings (`AppSettingsEditSchema`).
 - `auth`: [./auth/README.md](./auth/README.md) - Better Auth Next.js catch-all `GET` and `POST` handlers under `/api/auth/*`.
 - `booking-inquiry`: [./booking-inquiry/README.md](./booking-inquiry/README.md) - Protected `GET` endpoint for deleted booking history records.
 - `call-groups`: [./call-groups/README.md](./call-groups/README.md) - Protected CRUD endpoints (`GET`, `POST`, and `[id]` `PATCH`, `DELETE`) for Call List customer groups.

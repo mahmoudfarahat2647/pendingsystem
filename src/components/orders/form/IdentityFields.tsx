@@ -36,8 +36,10 @@ export const IdentityFields = ({
 	getFieldError,
 	isEditMode,
 }: IdentityFieldsProps) => {
-	const { data: appSettings, isPlaceholderData: settingsLoading } =
-		useAppSettingsQuery();
+	const { data: appSettings, isPlaceholderData } = useAppSettingsQuery();
+	// Only edit the shared lists once the real ones are loaded. A failed fetch
+	// leaves `data` undefined with `isPlaceholderData` false.
+	const settingsLoaded = appSettings !== undefined && !isPlaceholderData;
 	const updateAppSettings = useUpdateAppSettingsMutation();
 	const models = appSettings?.models ?? [];
 	const repairSystems = appSettings?.repairSystems ?? [];
@@ -344,16 +346,20 @@ export const IdentityFields = ({
 											value={formData.model}
 											onChange={(val) => onFieldChange({ model: val })}
 											onAdd={(option) => {
-												if (!settingsLoading && !models.includes(option)) {
+												if (settingsLoaded && !models.includes(option)) {
 													updateAppSettings.mutate({
-														models: [...models, option],
+														list: "models",
+														action: "add",
+														option,
 													});
 												}
 											}}
 											onRemove={(option) => {
-												if (!settingsLoading) {
+												if (settingsLoaded) {
 													updateAppSettings.mutate({
-														models: models.filter((m) => m !== option),
+														list: "models",
+														action: "remove",
+														option,
 													});
 												}
 											}}
@@ -413,21 +419,20 @@ export const IdentityFields = ({
 												}
 											}}
 											onAdd={(option) => {
-												if (
-													!settingsLoading &&
-													!repairSystems.includes(option)
-												) {
+												if (settingsLoaded && !repairSystems.includes(option)) {
 													updateAppSettings.mutate({
-														repairSystems: [...repairSystems, option],
+														list: "repairSystems",
+														action: "add",
+														option,
 													});
 												}
 											}}
 											onRemove={(option) => {
-												if (!settingsLoading) {
+												if (settingsLoaded) {
 													updateAppSettings.mutate({
-														repairSystems: repairSystems.filter(
-															(s) => s !== option,
-														),
+														list: "repairSystems",
+														action: "remove",
+														option,
 													});
 												}
 											}}

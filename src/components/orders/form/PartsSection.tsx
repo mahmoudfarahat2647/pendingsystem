@@ -72,8 +72,10 @@ export const PartsSection = ({
 	const [isBulkMode, setIsBulkMode] = useState(false);
 	const [bulkText, setBulkText] = useState("");
 
-	const { data: appSettings, isPlaceholderData: settingsLoading } =
-		useAppSettingsQuery();
+	const { data: appSettings, isPlaceholderData } = useAppSettingsQuery();
+	// Only edit the shared lists once the real ones are loaded. A failed fetch
+	// leaves `data` undefined with `isPlaceholderData` false.
+	const settingsLoaded = appSettings !== undefined && !isPlaceholderData;
 	const updateAppSettings = useUpdateAppSettingsMutation();
 	const requesters = appSettings?.requesters ?? [];
 
@@ -378,16 +380,20 @@ export const PartsSection = ({
 								value={formData.requester}
 								onChange={(val) => onFieldChange({ requester: val })}
 								onAdd={(option) => {
-									if (!settingsLoading && !requesters.includes(option)) {
+									if (settingsLoaded && !requesters.includes(option)) {
 										updateAppSettings.mutate({
-											requesters: [...requesters, option],
+											list: "requesters",
+											action: "add",
+											option,
 										});
 									}
 								}}
 								onRemove={(option) => {
-									if (!settingsLoading) {
+									if (settingsLoaded) {
 										updateAppSettings.mutate({
-											requesters: requesters.filter((r) => r !== option),
+											list: "requesters",
+											action: "remove",
+											option,
 										});
 									}
 								}}

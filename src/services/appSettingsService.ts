@@ -1,3 +1,4 @@
+import type { OptionListEdit } from "@/domain/app-settings/optionList";
 import { supabase } from "@/lib/supabase";
 import { handleSupabaseError } from "@/services/orderServiceErrors";
 
@@ -22,11 +23,11 @@ export const appSettingsService = {
 		};
 	},
 
-	async updateAppSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
+	async updateAppSettings(edit: OptionListEdit): Promise<AppSettings> {
 		const response = await fetch("/api/app-settings", {
 			method: "PATCH",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(patch),
+			body: JSON.stringify(edit),
 		});
 		if (!response.ok) {
 			const errorData = (await response.json().catch(() => ({}))) as {

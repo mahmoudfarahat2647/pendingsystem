@@ -241,7 +241,7 @@ If `SELECT 1` passes but auth still fails, the issue is in `auth.ts` config — 
 | `todos` | System-wide header to-do tasks (service-role only, no client RLS policies) — see [Header To-Do List](#header-to-do-list-issue-360) |
 | `quick_templates` | Saved quick-fill order templates |
 | `report_settings` | Global singleton backup/report configuration |
-| `app_settings` | Application-level settings |
+| `app_settings` | Application-level settings: the shared Model / Repair System / Requester option lists. Clients send one add/remove (`OptionListEdit`), never a whole list |
 | `rate_limits` | Rate-limiting records |
 | `auth_users` | Better Auth users |
 | `auth_sessions` | Sessions (8h expiry, 5-min refresh) |

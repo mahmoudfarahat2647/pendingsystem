@@ -9,7 +9,7 @@ Zustand state slices composing `useAppStore`: draft-session command overlay (`dr
 - `[draftSessionSlice.ts:createDraftSessionSlice]` — Zustand slice creator implementing `_captureBaseline`, `_deriveWorkingRows`, `_persistRecovery`, `_clearRecovery`, `applyCommand`, `undoDraft`, `redoDraft`, `saveDraft`, `skipFailedCommand`, `discardDraft`, `restoreFromRecovery`, `getWorkingRows`, `clearSaveResult`, and `clearCommandError` (also re-exports command/state types).
 - `[gridSlice.ts:createGridSlice]` — Zustand slice creator managing `gridStates`, `dirtyLayouts`, `positionDirtyLayouts`, `defaultLayouts`, and layout CRUD/dirty actions.
 - `[notificationSlice.ts:createNotificationSlice]` — Zustand slice creator managing `notifications`, `dismissedManagedNotificationKeys`, `addNotification`, `markNotificationAsRead`, `removeNotification`, `restoreNotification`, `clearNotifications`, and `checkNotifications`.
-- `[uiSlice.ts:PROTECTED_REPAIR_SYSTEMS]`, `[uiSlice.ts:defaultPartStatuses]`, `[uiSlice.ts:createUISlice]` — Protected repair-system list (`["ضمان"]`), default part-status definitions, and Zustand slice creator for search, language, row-jump/selection state, sticky notes, part/booking statuses, lock/permission flags, Beast Mode triggers, and active edit VIN tracking.
+- `[uiSlice.ts:defaultPartStatuses]`, `[uiSlice.ts:createUISlice]` — Default part-status definitions, and Zustand slice creator for search, language, row-jump/selection state, sticky notes, part/booking statuses, lock/permission flags, Beast Mode triggers, and active edit VIN tracking.
 - `[reportSettingsSlice.ts:export {}]` — Intentionally empty stub left after migrating report settings to React Query.
 
 ## Invariants
