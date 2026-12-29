@@ -22,7 +22,7 @@ Presentation and orchestration package for the Order Create/Edit modal (`OrderFo
 - `[FormFooter.tsx:FormFooter]` displays the warranty remaining-time / `HIGH MILEAGE` and `Ineligible` (`>= 100,000 KM`) indicators strictly when `formData.repairSystem === "ضمان"`.
 
 ## Side Effects
-- `[IdentityFields.tsx:IdentityFields]` and `[PartsSection.tsx:PartsSection]` read `appSettings` via `useAppSettingsQuery` and persist additions/removals to `models`, `repairSystems`, and `requesters` via `useUpdateAppSettingsMutation` (guarded by `!settingsLoading`).
+- `[IdentityFields.tsx:IdentityFields]` and `[PartsSection.tsx:PartsSection]` read `appSettings` via `useAppSettingsQuery` and persist additions/removals to `models`, `repairSystems`, and `requesters` as single-option edits via `useUpdateAppSettingsMutation` (guarded by `settingsLoaded`).
 - `[IdentityFields.tsx:handlePersonalBulkImport]` and `[PartsSection.tsx:handleBulkImport]` emit `toast.success` notifications upon importing fields/parts.
 - `[PartsSection.tsx:PartsSection]` triggers async duplicate checks via `onCheckDuplicate` on part number blur and schedules `setTimeout(..., 0)` to focus newly added description inputs.
 

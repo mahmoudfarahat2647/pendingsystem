@@ -1,32 +1,21 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+	applyOptionListEdit,
+	type OptionListEdit,
+} from "@/domain/app-settings/optionList";
 import { APP_SETTINGS_QUERY_KEY } from "@/hooks/queries/useAppSettingsQuery";
 import {
 	type AppSettings,
 	appSettingsService,
 } from "@/services/appSettingsService";
-import { PROTECTED_REPAIR_SYSTEMS } from "@/store/slices/uiSlice";
 
 export function useUpdateAppSettingsMutation() {
 	const queryClient = useQueryClient();
 
 	return useMutation({
-		mutationFn: async (patch: Partial<AppSettings>) => {
-			// Guard: never allow protected repair systems to be removed
-			if (patch.repairSystems !== undefined) {
-				const currentRepairSystems = patch.repairSystems;
-				const missing = PROTECTED_REPAIR_SYSTEMS.filter(
-					(s) => !currentRepairSystems.includes(s),
-				);
-				if (missing.length > 0) {
-					patch = {
-						...patch,
-						repairSystems: [...currentRepairSystems, ...missing],
-					};
-				}
-			}
-			return appSettingsService.updateAppSettings(patch);
-		},
-		onMutate: async (patch) => {
+		mutationFn: (edit: OptionListEdit) =>
+			appSettingsService.updateAppSettings(edit),
+		onMutate: async (edit) => {
 			await queryClient.cancelQueries({ queryKey: APP_SETTINGS_QUERY_KEY });
 			const previous = queryClient.getQueryData<AppSettings>(
 				APP_SETTINGS_QUERY_KEY,
@@ -34,7 +23,7 @@ export function useUpdateAppSettingsMutation() {
 			if (previous) {
 				queryClient.setQueryData<AppSettings>(APP_SETTINGS_QUERY_KEY, {
 					...previous,
-					...patch,
+					[edit.list]: applyOptionListEdit(previous[edit.list], edit),
 				});
 			}
 			return { previous };

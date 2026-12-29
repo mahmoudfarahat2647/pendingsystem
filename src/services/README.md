@@ -4,8 +4,8 @@
 Provides the application's data-access and integration layer for orders, settings, mobile intake, warranty maintenance, storage metrics, backups, password resets, quick templates, release follow-ups, call groups, notifications, reports, and todos. Separates browser-facing service wrappers from server-only repositories and Supabase/external-API adapters.
 
 ## Interface
-- `[appSettingsRepository.ts:applyAppSettingsPatch]` — Normalizes an `AppSettingsPatch` into a snake_case update payload while enforcing protected repair systems.
-- `[appSettingsRepository.ts:updateAppSettings]` — Updates singleton row `id = 1` in `app_settings` via `createServiceClient()`.
+- `[appSettingsRepository.ts:updateAppSettings]` — Applies one `OptionListEdit` to singleton row `id = 1` in `app_settings` via `createServiceClient()`.
+- `[appSettingsRepository.ts:OptionListFullError]` — Thrown when an addition would exceed `MAX_OPTIONS_PER_LIST`.
 - `[appSettingsService.ts:AppSettings]` — Interface `{ models, repairSystems, requesters }`.
 - `[appSettingsService.ts:appSettingsService]` — Browser service `{ fetchAppSettings, updateAppSettings }` reading `app_settings` and patching `/api/app-settings`.
 - `[backupService.ts:triggerGithubBackup]` — Dispatches the `backup-reports.yml` GitHub Actions workflow on `main`.
@@ -42,7 +42,7 @@ Provides the application's data-access and integration layer for orders, setting
   - [todos](./todos/README.md) — Server repository and browser client for operational todo items.
 
 ## Invariants
-- `[appSettingsRepository.ts:applyAppSettingsPatch]` — Always ensures `"ضمان"` (`PROTECTED_REPAIR_SYSTEMS`) remains present in `repair_systems` whenever `patch.repairSystems` is supplied.
+- `[appSettingsRepository.ts:updateAppSettings]` — Applies the edit to the currently stored list, never to a client-supplied one, and writes with compare-and-set on `updated_at` (up to 5 attempts), so concurrent edits by other users are kept.
 - `[backupService.ts:triggerGithubBackup]` — Throws a 500 `SERVER_ERROR` if `GITHUB_PAT` is missing and maps GitHub 404/403/other error statuses to typed errors (`NOT_FOUND`, `FORBIDDEN`, `EXTERNAL_SERVICE_ERROR`).
 - `[mobileOrderService.ts:mobileOrderService]` — Inserts at least one row (a blank part when `parts` is empty) in stage `"orders"` with `sourceType: "mobile"`, `requester: "mobile"`, and `status: "Pending"`, treating missing `insert_orders_bulk` result rows as errors.
 - `[orderMapper.ts:mapSupabaseOrder]` — Selects the first uncompleted reminder in `order_reminders` (reconstructing local `date`/`time`), auto-migrates legacy `attachment_file_path` into `attachmentFilePaths`, derives `cntrRdgProvided` for ambiguous zeros, and throws `OrderMappingError` if `PersistedOrderRowSchema.safeParse` fails.

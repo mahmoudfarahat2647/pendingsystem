@@ -37,8 +37,8 @@ export const IdentityFields = ({
 	isEditMode,
 }: IdentityFieldsProps) => {
 	const { data: appSettings, isPlaceholderData } = useAppSettingsQuery();
-	// A failed fetch leaves `data` undefined with `isPlaceholderData` false. Writes
-	// replace the whole shared list, so only write when the real one is loaded.
+	// Only edit the shared lists once the real ones are loaded. A failed fetch
+	// leaves `data` undefined with `isPlaceholderData` false.
 	const settingsLoaded = appSettings !== undefined && !isPlaceholderData;
 	const updateAppSettings = useUpdateAppSettingsMutation();
 	const models = appSettings?.models ?? [];
@@ -348,14 +348,18 @@ export const IdentityFields = ({
 											onAdd={(option) => {
 												if (settingsLoaded && !models.includes(option)) {
 													updateAppSettings.mutate({
-														models: [...models, option],
+														list: "models",
+														action: "add",
+														option,
 													});
 												}
 											}}
 											onRemove={(option) => {
 												if (settingsLoaded) {
 													updateAppSettings.mutate({
-														models: models.filter((m) => m !== option),
+														list: "models",
+														action: "remove",
+														option,
 													});
 												}
 											}}
@@ -417,16 +421,18 @@ export const IdentityFields = ({
 											onAdd={(option) => {
 												if (settingsLoaded && !repairSystems.includes(option)) {
 													updateAppSettings.mutate({
-														repairSystems: [...repairSystems, option],
+														list: "repairSystems",
+														action: "add",
+														option,
 													});
 												}
 											}}
 											onRemove={(option) => {
 												if (settingsLoaded) {
 													updateAppSettings.mutate({
-														repairSystems: repairSystems.filter(
-															(s) => s !== option,
-														),
+														list: "repairSystems",
+														action: "remove",
+														option,
 													});
 												}
 											}}

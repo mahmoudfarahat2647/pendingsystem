@@ -73,8 +73,8 @@ export const PartsSection = ({
 	const [bulkText, setBulkText] = useState("");
 
 	const { data: appSettings, isPlaceholderData } = useAppSettingsQuery();
-	// A failed fetch leaves `data` undefined with `isPlaceholderData` false. Writes
-	// replace the whole shared list, so only write when the real one is loaded.
+	// Only edit the shared lists once the real ones are loaded. A failed fetch
+	// leaves `data` undefined with `isPlaceholderData` false.
 	const settingsLoaded = appSettings !== undefined && !isPlaceholderData;
 	const updateAppSettings = useUpdateAppSettingsMutation();
 	const requesters = appSettings?.requesters ?? [];
@@ -382,14 +382,18 @@ export const PartsSection = ({
 								onAdd={(option) => {
 									if (settingsLoaded && !requesters.includes(option)) {
 										updateAppSettings.mutate({
-											requesters: [...requesters, option],
+											list: "requesters",
+											action: "add",
+											option,
 										});
 									}
 								}}
 								onRemove={(option) => {
 									if (settingsLoaded) {
 										updateAppSettings.mutate({
-											requesters: requesters.filter((r) => r !== option),
+											list: "requesters",
+											action: "remove",
+											option,
 										});
 									}
 								}}

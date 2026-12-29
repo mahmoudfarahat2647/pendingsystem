@@ -107,8 +107,8 @@ function renderField(ui: React.ReactElement) {
 	render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 
 	return {
-		/** Payload of every `app_settings` mutation started so far. */
-		sentPatches: () =>
+		/** The edit in every `app_settings` mutation started so far. */
+		sentEdits: () =>
 			client
 				.getMutationCache()
 				.getAll()
@@ -142,9 +142,7 @@ describe("Order form shared option lists", () => {
 			},
 		);
 		Element.prototype.scrollIntoView = vi.fn();
-		mocks.updateAppSettings.mockImplementation(
-			async (patch: Partial<AppSettings>) => ({ ...LOADED, ...patch }),
-		);
+		mocks.updateAppSettings.mockResolvedValue(LOADED);
 	});
 
 	describe("when app_settings failed to load", () => {
@@ -156,13 +154,13 @@ describe("Order form shared option lists", () => {
 			orderPatch,
 		}) => {
 			mocks.fetchAppSettings.mockRejectedValue(new Error("network down"));
-			const { sentPatches, waitForStatus } = renderField(ui);
+			const { sentEdits, waitForStatus } = renderField(ui);
 			await waitForStatus("error");
 
 			await addNewOption(trigger);
 
 			expect(onFieldChange).toHaveBeenCalledWith(orderPatch);
-			expect(sentPatches()).toEqual([]);
+			expect(sentEdits()).toEqual([]);
 		});
 
 		// The list empties when the load fails, but EditableSelect still remembers
@@ -182,7 +180,7 @@ describe("Order form shared option lists", () => {
 					failLoad = reject;
 				}),
 			);
-			const { sentPatches, waitForStatus } = renderField(ui);
+			const { sentEdits, waitForStatus } = renderField(ui);
 			const user = userEvent.setup();
 			await user.click(screen.getByText(trigger));
 			fireEvent.mouseEnter(
@@ -196,7 +194,7 @@ describe("Order form shared option lists", () => {
 			);
 			fireEvent.keyDown(document, { key: "Delete" });
 
-			expect(sentPatches()).toEqual([]);
+			expect(sentEdits()).toEqual([]);
 		});
 	});
 
@@ -209,12 +207,12 @@ describe("Order form shared option lists", () => {
 			orderPatch,
 		}) => {
 			mocks.fetchAppSettings.mockReturnValue(new Promise(() => {}));
-			const { sentPatches } = renderField(ui);
+			const { sentEdits } = renderField(ui);
 
 			await addNewOption(trigger);
 
 			expect(onFieldChange).toHaveBeenCalledWith(orderPatch);
-			expect(sentPatches()).toEqual([]);
+			expect(sentEdits()).toEqual([]);
 		});
 	});
 
@@ -223,42 +221,42 @@ describe("Order form shared option lists", () => {
 			mocks.fetchAppSettings.mockResolvedValue(LOADED);
 		});
 
-		it.each(
-			FIELDS,
-		)("$label: adding an option appends it to the shared list", async ({
+		it.each(FIELDS)("$label: adding an option sends only that option", async ({
 			ui,
 			trigger,
 			listKey,
 			orderPatch,
 		}) => {
-			const { sentPatches, waitForStatus } = renderField(ui);
+			const { sentEdits, waitForStatus } = renderField(ui);
 			await waitForStatus("success");
 
 			await addNewOption(trigger);
 
 			expect(onFieldChange).toHaveBeenCalledWith(orderPatch);
-			expect(sentPatches()).toEqual([
-				{ [listKey]: [...LOADED[listKey], "New Option"] },
+			expect(sentEdits()).toEqual([
+				{ list: listKey, action: "add", option: "New Option" },
 			]);
 		});
 
 		it.each(
 			FIELDS,
-		)("$label: removing an option keeps the rest of the shared list", async ({
+		)("$label: removing an option sends only that option", async ({
 			ui,
 			trigger,
 			listKey,
 		}) => {
-			const { sentPatches, waitForStatus } = renderField(ui);
+			const { sentEdits, waitForStatus } = renderField(ui);
 			await waitForStatus("success");
 			const user = userEvent.setup();
 			await user.click(screen.getByText(trigger));
-			const [removed, ...rest] = LOADED[listKey];
+			const [removed] = LOADED[listKey];
 			const option = await screen.findByRole("option", { name: removed });
 
 			await user.click(option.querySelector("button") as HTMLButtonElement);
 
-			expect(sentPatches()).toEqual([{ [listKey]: rest }]);
+			expect(sentEdits()).toEqual([
+				{ list: listKey, action: "remove", option: removed },
+			]);
 		});
 	});
 });
