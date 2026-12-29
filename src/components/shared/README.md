@@ -45,7 +45,7 @@ Cross-cutting application shell, navigation, global search, grid column configur
 - `[SelectAllByVinButton.tsx:SelectAllByVinButton]`: Icon button triggering VIN-grouped row selection.
 - `[LayoutSaveButton.tsx:LayoutSaveButton]`: Column layout dropdown (`Save Current Layout` with confirmation popover, `Save as Default`, `Reset to Default`).
 - `[RowValueFilter.tsx:RowValueFilter]`: Multi-select chip combobox filter backed by `RowValueFilterOption[]`.
-- `[EditableSelect.tsx:EditableSelect]`: Searchable combobox supporting inline option creation and deletion (excluding `protectedOptions`).
+- `[EditableSelect.tsx:EditableSelect]`: Searchable combobox supporting inline option creation and deletion (excluding `protectedOptions`); a typed value that differs from a listed option only by casing or spacing selects that option instead of adding a new one.
 - `[ColorPicker.tsx:ColorPicker]`: Preset swatch, hex input, and native color picker popover.
 - `[CompanyLogo.tsx:CompanyLogo]`: Inline SVG mark for normalized `"Zeekr"` and `"Renault"` company values.
 - `[InfoLabel.tsx:InfoLabel]`: Three-column inspection banner displaying customer, VIN, part, and warranty dates (expanding warranty footer when `repairSystem === "ضمان"`).

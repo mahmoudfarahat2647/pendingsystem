@@ -18,6 +18,7 @@ import {
 	PopoverTrigger,
 } from "@/components/ui/popover";
 import { FOCUS_CHAMPAGNE_VISIBLE } from "@/lib/focusStyles";
+import { matchExistingOption } from "@/lib/matchExistingOption";
 import { cn } from "@/lib/utils";
 
 interface EditableSelectProps {
@@ -64,12 +65,12 @@ export function EditableSelect({
 	}, [open, hoveredOption, onRemove, protectedOptions, value, onChange]);
 
 	const handleAdd = () => {
-		if (newItem.trim()) {
-			onAdd(newItem.trim());
-			onChange(newItem.trim());
-			setNewItem("");
-			setOpen(false);
-		}
+		const option = matchExistingOption(newItem, options);
+		if (!option) return;
+		if (!options.includes(option)) onAdd(option);
+		onChange(option);
+		setNewItem("");
+		setOpen(false);
 	};
 
 	return (
