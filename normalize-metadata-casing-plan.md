@@ -36,6 +36,9 @@
 - **Inline grid edits** of Model / Repair System / Requester also accept free text, on Main Sheet, Call List, Booking, Archive and Freeze. They are off by default (Settings → Permissions → Allow Grid Editing).
 - **Arabic spelling variants**, which are not case or whitespace duplicates: `حفظ حق اورينت` (9) vs `حفظ حق أورينت` (6), and `حفظ حق اروب` (1) vs `حفظ حق أروب` (2). They split filters the same way and need their own decision.
 - `scripts/import-sheet.mjs`, a manual one-off importer.
+- **`status` labels.** Settings → Part Statuses accepts any new label, untrimmed and without a duplicate check, so a browser could add `PENDING` again. Task 2 does not cover it.
+- **`n/a` as a requester.** Task 2 only matches options listed in `app_settings`, and `requesters` has neither spelling. Typing `N/A` would add it as a new option and split the `n/a` rows again. Whether to add `n/a` to the list is the user's decision.
+- **Mobile form before settings load.** Until then the page matches against built-in defaults, which lack `DUSTER III` and `cash`. The API does not normalize either: a test pins that it never reads `app_settings`. There are no mobile rows today.
 
 ## Review Focus
 
@@ -43,7 +46,7 @@
 2. Look-alikes: `Duster II`, `ضمان`, a requester that is literally `cash`, JSON `null`, `{}` and `NULL` metadata: unchanged (Task 1, rows 3–7).
 3. A genuinely new option such as `BOREAL`: still added exactly as typed (Task 2).
 4. A list that already holds both casings: the casing the user typed wins (Task 2).
-5. A whitespace-only entry: adds and selects nothing (Task 2).
+5. A whitespace-only entry: adds and selects nothing, even if the list holds a blank option (Task 2).
 
 ---
 
@@ -100,7 +103,7 @@ Expected:
 
 Then `dropdb i406` and `pg_ctlcluster 16 main stop`.
 
-- [ ] **Step 5: Add the migration to the README bullet**, in the same style as its neighbours: normalizes case-duplicate `model`, `repairSystem`, `status` and `requester` values.
+- [ ] **Step 5: Add the migration to the README bullet**, in the same style as its neighbours: normalizes case-duplicate `model`, `repairSystem`, `status` and `requester` values. Then run `pnpm run docs:validate`. Expected: 0 errors, and the one existing warning about `./scripts/README.md`.
 
 - [ ] **Step 6: Commit** both files: `fix(data): normalize case-duplicate order metadata values (#406)`
 
@@ -117,7 +120,7 @@ This is the issue's optional item 3. It can be dropped without affecting Tasks 1
 - Test: `src/test/lib/matchExistingOption.test.ts`, `src/test/EditableSelect.test.tsx`, `src/test/MobileOrderPage.customOptions.test.tsx`
 
 **Interfaces:**
-- Produces: `matchExistingOption(value: string, options: readonly string[]): string`. Trims `value`. Returns it if `options` contains it exactly, else the first option equal after trimming, collapsing inner whitespace and lowercasing, else the trimmed value.
+- Produces: `matchExistingOption(value: string, options: readonly string[]): string`. Trims `value` and returns `""` straight away if nothing is left. Otherwise returns the trimmed value if `options` contains it exactly, else the first option equal after trimming, collapsing inner whitespace and lowercasing, else the trimmed value.
 
 - [ ] **Step 1: Write the helper test**
 
@@ -129,6 +132,7 @@ it.each([
 	["Cash", ["cash", "Cash"], "Cash"],
 	[" BOREAL ", ["DUSTER III"], "BOREAL"],
 	["   ", ["cash"], ""],
+	["   ", [" ", "cash"], ""],
 ])("resolves %j against %j to %j", (typed, options, expected) => {
 	expect(matchExistingOption(typed, options)).toBe(expected);
 });
@@ -156,7 +160,7 @@ it("ignores a whitespace-only entry", () => {
 });
 ```
 
-- [ ] **Step 3: Write the mobile page test.** Mock `useAppSettingsQuery` to return `{ models: ["DUSTER III"], repairSystems: ["cash"], requesters: [] }` and stub `fetch` with `{ ok: true }`. Pick company `Renault`, set both selects to `__custom__`, type `Duster III` and `Cash`, submit the form.
+- [ ] **Step 3: Write the mobile page test.** Mock `useAppSettingsQuery` to return `{ data: { models: ["DUSTER III"], repairSystems: ["cash"], requesters: [] } }`. Stub `fetch` to resolve `{ ok: true }`, and call `vi.unstubAllGlobals()` in `afterEach`. Pick company `Renault`, set both selects to `__custom__`, type `Duster III` and `Cash`, submit the form.
 
 ```ts
 await waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -173,12 +177,12 @@ Expected: FAIL. The helper module is missing, and the "only the casing differs" 
   - `EditableSelect.handleAdd`: resolve `newItem` against `options`. If the result is empty, do nothing. Call `onAdd` only when the result is not already in `options`; always call `onChange` with it. The three callers (Model, Repair System, Requester) need no change.
   - `mobile-order/page.tsx`: replace `customModel.trim()` and `customRepair.trim()` with the helper, against `models` and `repairSystems`.
 
-- [ ] **Step 6: Run the tests again** with the Step 4 command. Expected: 3 files, 10 tests, all PASS.
+- [ ] **Step 6: Run the tests again** with the Step 4 command. Expected: 3 files, 11 tests, all PASS.
 
 - [ ] **Step 7: Update the three README lines, then run the gates**
 
-Run: `pnpm run lint && pnpm run type-check && pnpm run test`
-Expected: all clean.
+Run: `pnpm run lint && pnpm run type-check && pnpm run test && pnpm run docs:validate`
+Expected: all clean, apart from the existing `docs:validate` warning noted in Task 1.
 
 - [ ] **Step 8: Commit** the Task 2 files: `fix(orders): reuse existing options that differ only by case or spacing (#406)`
 
